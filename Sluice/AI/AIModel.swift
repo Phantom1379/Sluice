@@ -14,6 +14,14 @@ struct AIModel: Identifiable, Hashable {
 
     static let catalog: [AIModel] = [
         AIModel(
+            id: "hermes7-unc",
+            name: "hermes 2 uncensored 7b",
+            detail: "best quality · uncensored · ~5gb ram",
+            fileName: "hermes2-uncensored-7b-Q4_K_M.gguf",
+            url: URL(string: "https://huggingface.co/TheBloke/Nous-Hermes-2-Mistral-7B-DPO-GGUF/resolve/main/nous-hermes-2-mistral-7b-dpo.Q4_K_M.gguf")!,
+            bytes: 4_370_000_000
+        ),
+        AIModel(
             id: "qwen05-abl",
             name: "qwen 0.5b abliterated",
             detail: "fast · low ram · recommended",
