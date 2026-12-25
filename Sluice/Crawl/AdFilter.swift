@@ -22,7 +22,7 @@ enum AdFilter {
     static let adWordPattern = #"\b(?:ads?|advert\w*|adslot|adunit|adbox|adwrap|sponsor\w*|promo\w*|dfp|gpt|taboola|outbrain)\b"#
 
     private static let attributeRegex = try! NSRegularExpression(
-        pattern: #"(?:class|id)\s*=\s*["'][^"']*"# + adWordPattern + #[^"']*"#”,
+        pattern: #"(?:class|id)\s*=\s*["'][^"']*"# + adWordPattern + #"[^"']*['"]"#,
         options: [.caseInsensitive])
 
     static let blockedBlocks: [String] = [
