@@ -27,7 +27,7 @@ struct SettingsView: View {
                     }
                     .tint(Theme.accent)
 
-                    Text("an on-device model labels ambiguous items and expands searches. it never sees a network. heuristic filtering still runs underneath.")
+                    Text("an on-device model labels ambiguous items and expands searches. it never sees a network. heuristic filtering still runs underneath. one model downloads at a time; extra taps queue in order.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
 
                     ForEach(AIModel.catalog) { model in
@@ -70,6 +70,8 @@ struct SettingsView: View {
 
     private func modelRow(_ model: AIModel) -> some View {
         let isInstalled = models.installed == model.id
+        let isActive = models.downloadingID == model.id
+        let isQueued = models.queuedIDs.contains(model.id)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -83,8 +85,10 @@ struct SettingsView: View {
                     Button { models.remove(model) } label: {
                         Text("remove").font(Theme.mono(9)).foregroundStyle(Theme.faint)
                     }
-                } else if models.downloading {
+                } else if isActive {
                     Text("\(Int(models.progress * 100))%").font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                } else if isQueued {
+                    Text("queued").font(Theme.mono(9)).foregroundStyle(Theme.faint)
                 } else {
                     Button { models.download(model) } label: {
                         Text("get").font(Theme.mono(9, .medium)).foregroundStyle(Theme.bg)
@@ -93,7 +97,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            if models.downloading, !isInstalled {
+            if isActive {
                 GeometryReader { geo in
                     Rectangle().fill(Theme.accent)
                         .frame(width: geo.size.width * models.progress, height: 2)

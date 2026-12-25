@@ -5,7 +5,8 @@ import Combine
 final class ModelStore: NSObject, ObservableObject {
     @Published var installed: String?
     @Published var progress: Double = 0
-    @Published var downloading = false
+    @Published var downloadingID: String?
+    @Published var queuedIDs: [String] = []
     @Published var error: String?
 
     private var task: URLSessionDownloadTask?
@@ -30,9 +31,20 @@ final class ModelStore: NSObject, ObservableObject {
         directory.appendingPathComponent(model.fileName)
     }
 
+    var downloading: Bool { downloadingID != nil }
+
     func download(_ model: AIModel) {
-        guard !downloading else { return }
-        downloading = true
+        guard downloadingID == nil else {
+            if model.id != downloadingID, !queuedIDs.contains(model.id) {
+                queuedIDs.append(model.id)
+            }
+            return
+        }
+        start(model)
+    }
+
+    private func start(_ model: AIModel) {
+        downloadingID = model.id
         error = nil
         progress = 0
         target = model
@@ -43,13 +55,25 @@ final class ModelStore: NSObject, ObservableObject {
         task?.resume()
     }
 
+    private func startNext() {
+        guard downloadingID == nil, !queuedIDs.isEmpty else { return }
+        let id = queuedIDs.removeFirst()
+        guard let model = AIModel.catalog.first(where: { $0.id == id }) else { return }
+        start(model)
+    }
+
     func cancel() {
         task?.cancel()
-        downloading = false
+        task = nil
+        target = nil
+        downloadingID = nil
         progress = 0
+        queuedIDs = []
     }
 
     func remove(_ model: AIModel) {
+        if downloadingID == model.id { cancel() }
+        queuedIDs.removeAll { $0 == model.id }
         try? FileManager.default.removeItem(at: path(for: model))
         if installed == model.id { installed = nil }
         Task { await AIEngine.shared.unload() }
@@ -66,8 +90,10 @@ final class ModelStore: NSObject, ObservableObject {
         } catch {
             self.error = "Could not save the model."
         }
-        downloading = false
+        downloadingID = nil
         target = nil
+        task = nil
+        startNext()
     }
 }
 
