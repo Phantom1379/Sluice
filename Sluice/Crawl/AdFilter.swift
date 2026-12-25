@@ -11,19 +11,15 @@ enum AdFilter {
         "spotxchange.com", "tremorhub.com", "gumgum.com", "sovrn.com", "lijit.com", "1rx.io",
         "agkn.com", "mathtag.com", "bluekai.com", "demdex.net", "krxd.net", "tapad.com",
         "adsrvr.org", "simpli.fi", "yieldlab.net", "triplelift.com", "nativeads.com",
-        "ad-delivery.net", "mediavine.com", "adthrive.com", "raptive.com"
+        "ad-delivery.net", "mediavine.com", "adthrive.com", "raptive.com",
+        "exoclick.com", "exosrv.com", "juicyads.com", "trafficjunky.net", "trafficstars.com",
+        "popads.net", "popcash.net", "propellerads.com", "[link removed]"
     ]
 
     static let blockedPathFragments = [
         "/ads/", "/ad/", "/adserver", "/adservice", "/banners/", "/banner/", "/sponsor/",
         "/sponsored/", "/promo/", "/affiliate/", "/tracking/", "/pixel/", "/beacon/", "/dfp/"
     ]
-
-    static let adWordPattern = #"\b(?:ads?|advert\w*|adslot|adunit|adbox|adwrap|sponsor\w*|promo\w*|dfp|gpt|taboola|outbrain)\b"#
-
-    private static let attributeRegex = try! NSRegularExpression(
-        pattern: #"(?:class|id)\s*=\s*["'][^"']*"# + adWordPattern + #"[^"']*['"]"#,
-        options: [.caseInsensitive])
 
     static let blockedBlocks: [String] = [
         #"<script\b[^>]*>.*?</script>"#,
