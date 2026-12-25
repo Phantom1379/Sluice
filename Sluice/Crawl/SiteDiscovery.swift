@@ -90,13 +90,16 @@ struct SiteDiscovery {
     func score(_ url: URL) -> Int {
         let path = url.path.lowercased()
         var score = 0
-        for token in ["gallery", "galleries", "archive", "tag", "category", "media",
-                      "photo", "photos", "gif", "gifs", "video", "videos", "pics", "image", "page"] {
+        for token in ["gallery", "galleries", "album", "albums", "sets", "archive", "tag", "tags",
+                      "category", "media", "photo", "photos", "gif", "gifs", "video", "videos",
+                      "clips", "posts", "pics", "image", "models", "channels", "trending",
+                      "popular", "top", "latest", "hd", "page"] {
             if path.contains(token) { score += 3 }
         }
         for token in ["login", "signup", "register", "account", "cart", "checkout",
-                      "privacy", "terms", "contact", "about", "faq", "wp-admin", "logout"] {
-            if path.contains(token) { score -= 4 }
+                      "privacy", "terms", "dmca", "2257", "contact", "about", "faq",
+                      "wp-admin", "logout", "support", "help", "tos"] {
+            if path.contains(token) { score -= 5 }
         }
         if path.split(separator: "/").count > 5 { score -= 2 }
         if url.query != nil { score -= 1 }

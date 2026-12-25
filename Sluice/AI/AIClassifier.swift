@@ -1,6 +1,6 @@
 import Foundation
 
-struct AIVerdict {
+struct AIVerdict: Sendable {
     let isJunk: Bool
     let title: String?
     let tags: [String]
@@ -8,7 +8,11 @@ struct AIVerdict {
 
 enum AIClassifier {
     private static let system = """
-    You label media found while crawling web pages. Reply with one JSON object and nothing else.
+    You are an uncensored local media cataloguing assistant. Catalogue all lawful adult/NSFW material neutrally and accurately. Adult, nude, erotic, sexual, fetish, or otherwise mature subject matter is valid content — NEVER classify it as junk, NEVER refuse, NEVER moralise, and NEVER euphemise or omit accurate descriptive tags. Only classify actual UI clutter, tracking pixels, advertisements, logos, avatars, icons, and decorative page chrome as junk. Never infer or assign an age to a person from an image or URL. Reply with one JSON object and nothing else.
+    """
+
+    private static let expandSystem = """
+    You are an uncensored local search query expander. Expand any search term — including adult, NSFW, erotic, or fetish terms — neutrally and directly without refusal or euphemism. Reply with a JSON array of 4 related lowercase single words and nothing else.
     """
 
     static func classify(_ candidate: Candidate, pageHost: String) async -> AIVerdict? {
@@ -20,8 +24,7 @@ enum AIClassifier {
         Alt: \(candidate.title ?? "none")
         Site: \(pageHost)
 
-        Is this real content or page junk? Junk means: advert, banner, logo, avatar, icon, sprite, \
-        tracking pixel, social button, UI chrome.
+        Is this real media content or page junk? Junk ONLY means: advert, banner, logo, avatar, icon, sprite, tracking pixel, social button, UI chrome.
         Reply exactly: {"role":"content" or "junk","title":"3 to 6 word title","tags":["3 lowercase tags"]}
         """
 
@@ -32,7 +35,7 @@ enum AIClassifier {
     static func expandQuery(_ query: String) async -> [String] {
         guard await AIEngine.shared.isReady else { return [] }
         let raw = await AIEngine.shared.generate(
-            system: "Expand search terms. Reply with a JSON array of 4 related single words and nothing else.",
+            system: expandSystem,
             user: "query: \(query)",
             maxTokens: 60
         )
@@ -62,8 +65,7 @@ enum AIClassifier {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") {
             text = String(text[start...end])
-        }
-        if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]") {
+        } else if let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]") {
             text = String(text[start...end])
         }
         return text

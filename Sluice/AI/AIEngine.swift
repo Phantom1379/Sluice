@@ -7,6 +7,7 @@ actor AIEngine {
     private var context: OpaquePointer?
     private var template: UnsafePointer<CChar>?
     private var loadedPath: String?
+    private var backendInitialized = false
 
     var isReady: Bool { model != nil && context != nil }
 
@@ -14,10 +15,13 @@ actor AIEngine {
         guard loadedPath != path else { return }
         unload()
 
-        llama_backend_init()
+        if !backendInitialized {
+            llama_backend_init()
+            backendInitialized = true
+        }
 
         var mparams = llama_model_default_params()
-        mparams.n_gpu_layers = 99
+        mparams.n_gpu_layers = -1 // Offload layers to Metal where supported.
         guard let m = llama_model_load_from_file(path, mparams) else {
             throw NSError(domain: "sluice.ai", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Could not load model file."])
@@ -25,7 +29,7 @@ actor AIEngine {
 
         var cparams = llama_context_default_params()
         cparams.n_ctx = 2048
-        cparams.n_batch = 512
+        cparams.n_batch = 2048
         cparams.n_threads = Int32(max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
         cparams.n_threads_batch = cparams.n_threads
 
@@ -56,41 +60,47 @@ actor AIEngine {
         let messages = [("system", system), ("user", user)]
         let prompt = applyTemplate(messages) ?? "\(system)\n\n\(user)\n\n"
 
-        var tokens = [llama_token](repeating: 0, count: 4096)
-        let count = llama_tokenize(model, prompt, Int32(prompt.utf8.count), &tokens, 4096, true, true)
-        guard count > 0 else { return "" }
+        guard let vocab = llama_model_get_vocab(model) else { return "" }
+        llama_memory_clear(llama_get_memory(context), true)
+
+        var tokens = [llama_token](repeating: 0, count: 2048)
+        let count = llama_tokenize(vocab, prompt, Int32(prompt.utf8.count), &tokens, 2048, true, true)
+        guard count > 0, Int(count) + maxTokens < 2048 else { return "" }
         tokens = Array(tokens.prefix(Int(count)))
 
-        var batch = llama_batch_get_one(&tokens, Int32(tokens.count))
-        guard llama_decode(context, batch) == 0 else { return "" }
+        func decode(_ input: inout [llama_token]) -> Bool {
+            input.withUnsafeMutableBufferPointer {
+                llama_decode(context, llama_batch_get_one($0.baseAddress, Int32($0.count))) == 0
+            }
+        }
+        guard decode(&tokens) else { return "" }
 
         let sparams = llama_sampler_chain_default_params()
         guard let sampler = llama_sampler_chain_init(sparams) else { return "" }
         llama_sampler_chain_add(sampler, llama_sampler_init_greedy())
         defer { llama_sampler_free(sampler) }
 
-        var output = ""
+        var bytes: [UInt8] = []
         var buffer = [CChar](repeating: 0, count: 256)
 
         for _ in 0..<maxTokens {
+            if Task.isCancelled { break }
             let token = llama_sampler_sample(sampler, context, -1)
-            if llama_vocab_is_eog(llama_model_get_vocab(model), token) { break }
-            llama_sampler_accept(sampler, token)
+            if llama_vocab_is_eog(vocab, token) { break }
 
-            let written = llama_token_to_piece(model, token, &buffer, 256, 0, true)
+            let written = llama_token_to_piece(vocab, token, &buffer, 256, 0, true)
             if written > 0 {
-                output += String(cString: buffer)
+                bytes += buffer.prefix(Int(written)).map { UInt8(bitPattern: $0) }
             }
 
-            var next = token
-            batch = llama_batch_get_one(&next, 1)
-            if llama_decode(context, batch) != 0 { break }
+            var next = [token]
+            if !decode(&next) { break }
         }
-        return output
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     private func applyTemplate(_ messages: [(String, String)]) -> String? {
-        guard let model, let template else { return nil }
+        guard let template else { return nil }
 
         var pointers: [UnsafeMutablePointer<CChar>] = []
         defer { pointers.forEach { free($0) } }

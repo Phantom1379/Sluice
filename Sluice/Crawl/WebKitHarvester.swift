@@ -5,22 +5,47 @@ import WebKit
 final class WebKitHarvester: NSObject, WKNavigationDelegate {
     static let shared = WebKitHarvester()
     private var networkURLs: [URL] = []
+    private var loadContinuation: CheckedContinuation<Void, Never>?
 
-    func harvest(_ url: URL, settle: TimeInterval = 3.0) async -> String {
+    private static let ageGateDismissJS = """
+    (function() {
+        var rx = /^(enter|i am 18|i'm 18|18\+|over 18|yes, i am|continue|agree|accept|confirm|proceed)/i;
+        var nodes = document.querySelectorAll('button, a, input[type="button"], input[type="submit"]');
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            var txt = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
+            if (txt.length > 0 && txt.length <= 36 && rx.test(txt)) {
+                try { el.click(); } catch (e) {}
+            }
+        }
+    })();
+    """
+
+    func harvest(_ url: URL, settle: TimeInterval = 2.2) async -> String {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 430, height: 932), configuration: config)
+        config.allowsInlineMediaPlayback = true
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 466, height: 932), configuration: config)
         view.navigationDelegate = self
         view.customUserAgent = MediaValidator.userAgent
         networkURLs = []
         view.load(URLRequest(url: url))
 
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { cont.resume() }
+            loadContinuation = cont
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                self?.finishLoad()
+            }
         }
-        for step in 1...3 {
-            _ = try? await view.evaluateJavaScript("window.scrollTo(0, document.body.scrollHeight * \(step) / 3);")
-            try? await Task.sleep(for: .milliseconds(500))
+
+        // Dismiss common 18+ age-gate or cookie overlays before scrolling
+        _ = try? await view.evaluateJavaScript(Self.ageGateDismissJS)
+        try? await Task.sleep(for: .milliseconds(450))
+
+        for step in 1...4 {
+            if Task.isCancelled { break }
+            _ = try? await view.evaluateJavaScript("window.scrollTo(0, document.body.scrollHeight * \(step) / 4);")
+            try? await Task.sleep(for: .milliseconds(420))
         }
         try? await Task.sleep(for: .seconds(settle))
 
@@ -36,6 +61,19 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
         view.stopLoading()
         view.navigationDelegate = nil
         return html + "\n" + extra
+    }
+
+    private func finishLoad() {
+        loadContinuation?.resume()
+        loadContinuation = nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        finishLoad()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finishLoad()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

@@ -14,14 +14,6 @@ struct AIModel: Identifiable, Hashable {
 
     static let catalog: [AIModel] = [
         AIModel(
-            id: "qwen7-abl",
-            name: "qwen 7b abliterated",
-            detail: "best quality · uncensored · ~5gb ram",
-            fileName: "qwen7b-abl-Q4_K_M.gguf",
-            url: URL(string: "https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-7B-Instruct-abliterated.Q4_K_M.gguf")!,
-            bytes: 4_683_074_560
-        ),
-        AIModel(
             id: "qwen05-abl",
             name: "qwen 0.5b abliterated",
             detail: "fast · low ram · recommended",
@@ -36,6 +28,14 @@ struct AIModel: Identifiable, Hashable {
             fileName: "qwen15-abl-Q4_K_M.gguf",
             url: URL(string: "https://huggingface.co/mradermacher/Qwen2.5-1.5B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-abliterated.Q4_K_M.gguf")!,
             bytes: 1_100_000_000
+        ),
+        AIModel(
+            id: "qwen7-abl",
+            name: "qwen 7b abliterated",
+            detail: "best quality · uncensored · ~5gb ram",
+            fileName: "qwen7b-abl-Q4_K_M.gguf",
+            url: URL(string: "https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-7B-Instruct-abliterated.Q4_K_M.gguf")!,
+            bytes: 4_683_074_560
         )
     ]
 }

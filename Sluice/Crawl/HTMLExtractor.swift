@@ -1,16 +1,18 @@
 import Foundation
 
-struct Candidate {
+struct Candidate: Sendable {
     let url: URL
     let title: String?
     let tags: [String]
     let category: String?
+    let width: Int?
+    let height: Int?
 }
 
 struct HTMLExtractor {
     static let gifExtensions: Set<String> = ["gif"]
     static let imageExtensions: Set<String> = ["webp", "png", "jpg", "jpeg", "avif", "heic", "heif"]
-    static let videoExtensions: Set<String> = ["mp4", "webm", "mov", "m4v", "mkv"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
     static let motionExtensions: Set<String> = videoExtensions.union(gifExtensions)
     static let mediaExtensions: Set<String> = gifExtensions.union(imageExtensions).union(videoExtensions)
     static let textExtensions: Set<String> = ["svg", "txt", "pdf", "json", "xml", "css", "js", "html", "rss", "ico"]
@@ -20,23 +22,34 @@ struct HTMLExtractor {
                                                "content", "uploads", "wp-content", "files", "cache",
                                                "photos", "pics", "gallery"]
     static let knownHosts = ["giphy.com", "media.giphy.com", "imgur.com", "i.imgur.com", "tenor.com",
-                             "media.tenor.com", "[link removed]", "external-preview.redd.it",
-                             "preview.redd.it", "i.redd.it", "gfycat.com", "media.discordapp.net"]
+                             "media.tenor.com", "external-preview.redd.it",
+                             "preview.redd.it", "i.redd.it", "gfycat.com", "media.discordapp.net",
+                             "[link removed]", "[link removed]", "[link removed]", "[link removed]"]
 
-    private static let imgTag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#, options: [.caseInsensitive])
+    private static let imgTag = try! NSRegularExpression(pattern: #"<(?:img|video)\b[^>]*>"#, options: [.caseInsensitive])
     private static let attributePattern = try! NSRegularExpression(
-        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
+        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
+        options: [.caseInsensitive])
+    private static let srcsetPattern = try! NSRegularExpression(
+        pattern: #"(?:srcset|data-srcset)\s*=\s*["']([^"']{8,2000})["']"#,
+        options: [.caseInsensitive])
+    private static let cssURLPattern = try! NSRegularExpression(
+        pattern: #"url\(\s*["']?([^"')]{6,500}?)['"]?\s*\)"#,
         options: [.caseInsensitive])
     private static let titlePattern = try! NSRegularExpression(
         pattern: #"\b(?:alt|title|aria-label)\s*=\s*["']([^"']{1,200})["']"#, options: [.caseInsensitive])
+    private static let widthPattern = try! NSRegularExpression(
+        pattern: #"\bwidth\s*=\s*["']?(\d{2,5})["']?"#, options: [.caseInsensitive])
+    private static let heightPattern = try! NSRegularExpression(
+        pattern: #"\bheight\s*=\s*["']?(\d{2,5})["']?"#, options: [.caseInsensitive])
     private static let metaPattern = try! NSRegularExpression(
         pattern: #"<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|og:video|og:video:secure_url|twitter:image|twitter:player:stream)["'][^>]+content\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
     private static let sourcePattern = try! NSRegularExpression(
-        pattern: #"<(?:source|video|audio)[^>]+src\s*=\s*["']([^"']{4,600})["']"#,
+        pattern: #"<(?:source|video)\b[^>]+src\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
     private static let bareMediaURLPattern = try! NSRegularExpression(
-        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|webm|mov|m4v|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
+        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
         options: [.caseInsensitive])
     private static let anchorPattern = try! NSRegularExpression(
         pattern: #"<a\b[^>]*href\s*=\s*["']([^"']{4,600})["']"#, options: [.caseInsensitive])
@@ -58,14 +71,42 @@ struct HTMLExtractor {
             guard let raw = firstCapture(Self.attributePattern, in: block),
                   let url = resolve(raw, pageURL) else { continue }
             let title = firstCapture(Self.titlePattern, in: block)
-            byURL[url] = candidate(url: url, title: title)
+            let w = firstCapture(Self.widthPattern, in: block).flatMap(Int.init)
+            let h = firstCapture(Self.heightPattern, in: block).flatMap(Int.init)
+            // Skip obvious tiny icons declared in HTML
+            if let w, let h, (w < 80 || h < 80) { continue }
+            byURL[url] = candidate(url: url, title: title, width: w, height: h)
         }
 
-        for regex in [Self.attributePattern, Self.metaPattern, Self.sourcePattern, Self.bareMediaURLPattern] {
+        for regex in [Self.attributePattern, Self.metaPattern, Self.sourcePattern, Self.cssURLPattern, Self.bareMediaURLPattern] {
             for match in regex.matches(in: unescaped, range: NSRange(location: 0, length: length)) {
                 guard match.numberOfRanges > 1,
                       let url = resolve(ns.substring(with: match.range(at: 1)), pageURL) else { continue }
-                if byURL[url] == nil { byURL[url] = candidate(url: url, title: nil) }
+                if byURL[url] == nil { byURL[url] = candidate(url: url, title: nil, width: nil, height: nil) }
+            }
+        }
+
+        for match in Self.srcsetPattern.matches(in: unescaped, range: NSRange(location: 0, length: length)) {
+            guard match.numberOfRanges > 1 else { continue }
+            let rawSet = ns.substring(with: match.range(at: 1))
+            let best = rawSet
+                .split(separator: ",")
+                .compactMap { entry -> (url: String, weight: Double)? in
+                    let parts = entry.trimmingCharacters(in: .whitespaces).split(separator: " ")
+                    guard let urlPart = parts.first else { return nil }
+                    let weight: Double
+                    if parts.count > 1 {
+                        let descriptor = String(parts[1]).lowercased()
+                        weight = Double(descriptor.trimmingCharacters(in: CharacterSet(charactersIn: "wx"))) ?? 1
+                    } else {
+                        weight = 1
+                    }
+                    return (String(urlPart), weight)
+                }
+                .max(by: { $0.weight < $1.weight })
+
+            if let best, let url = resolve(best.url, pageURL), byURL[url] == nil {
+                byURL[url] = candidate(url: url, title: nil, width: nil, height: nil)
             }
         }
         return Array(byURL.values)
@@ -118,8 +159,8 @@ struct HTMLExtractor {
         return nil
     }
 
-    private func candidate(url: URL, title: String?) -> Candidate {
-        Candidate(url: url, title: clean(title), tags: tags(for: url), category: category(for: url))
+    private func candidate(url: URL, title: String?, width: Int?, height: Int?) -> Candidate {
+        Candidate(url: url, title: clean(title), tags: tags(for: url), category: category(for: url), width: width, height: height)
     }
 
     private func clean(_ text: String?) -> String? {
@@ -131,9 +172,7 @@ struct HTMLExtractor {
         return String(text.prefix(140))
     }
 
-    private func tags(for url: URL) -> [String] {
-        segments(of: url)
-    }
+    private func tags(for url: URL) -> [String] { segments(of: url) }
 
     private func category(for url: URL) -> String? {
         let meaningful = segments(of: url).filter { !Self.genericSegments.contains($0) }
@@ -157,10 +196,12 @@ struct HTMLExtractor {
         let cleaned = raw.replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "\\/", with: "/")
             .trimmingCharacters(in: .whitespaces)
-        guard var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
+        guard !cleaned.hasPrefix("data:"),
+              var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         comps.fragment = nil
         comps.queryItems = comps.queryItems?.filter { !$0.name.hasPrefix("utm_") }
+        if comps.queryItems?.isEmpty == true { comps.queryItems = nil }
         url = comps.url ?? url
         return isCandidate(url) ? url : nil
     }

@@ -20,6 +20,12 @@ final class ModelStore: NSObject, ObservableObject {
         return dir
     }
 
+    nonisolated static func installedPath() -> String? {
+        AIModel.catalog
+            .map { modelsDirectory().appendingPathComponent($0.fileName).path }
+            .first { FileManager.default.fileExists(atPath: $0) }
+    }
+
     private var directory: URL { Self.modelsDirectory() }
 
     override init() {
@@ -52,7 +58,7 @@ final class ModelStore: NSObject, ObservableObject {
         target = model
 
         var request = URLRequest(url: model.url)
-        request.setValue("Sluice/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Sluice/2.1 (iOS)", forHTTPHeaderField: "User-Agent")
         task = session.downloadTask(with: request)
         task?.resume()
     }
@@ -112,7 +118,6 @@ final class ModelStore: NSObject, ObservableObject {
             do {
                 try FileManager.default.moveItem(at: staged, to: destination)
             } catch {
-                // cross-volume fallback: copy then clean up
                 try FileManager.default.copyItem(at: staged, to: destination)
                 try? FileManager.default.removeItem(at: staged)
             }
@@ -131,9 +136,6 @@ extension ModelStore: URLSessionDownloadDelegate {
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                didFinishDownloadingTo location: URL) {
         let response = downloadTask.response
-        // URLSession deletes `location` the moment this method returns, so the
-        // file must be rescued out of the temp dir synchronously, before any
-        // MainActor hop. This race was causing "could not save the model".
         let staging = Self.modelsDirectory().appendingPathComponent("staging-\(UUID().uuidString).part")
         var rescued = false
         do {
