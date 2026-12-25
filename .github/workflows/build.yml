@@ -80,19 +80,19 @@ jobs:
           cp thirdparty/llama.cpp/ggml/include/*.h thirdparty/llama.cpp/build/include/
 
       - name: Resolve llama libs
-        id: llamalibs
         run: |
           LLAMA_LIB=$(find thirdparty/llama.cpp/build -name "libllama.a" | head -1)
           GGML_LIBS=$(find thirdparty/llama.cpp/build -name "libggml*.a" | sort | tr '\n' ' ')
           test -n "$LLAMA_LIB" || { echo "::error::libllama.a not found under thirdparty/llama.cpp/build"; find thirdparty/llama.cpp/build -name "*.a" 2>/dev/null | head -20; exit 1; }
           test -n "$GGML_LIBS" || { echo "::error::no libggml*.a found under thirdparty/llama.cpp/build"; exit 1; }
           {
-            printf 'OTHER_LDFLAGS=$(SRCROOT)/%s' "$LLAMA_LIB"
-            for f in $GGML_LIBS; do printf ' $(SRCROOT)/%s' "$f"; done
-            printf ' -lc++'
-          } > "$GITHUB_OUTPUT"
-          echo "libllama: $LLAMA_LIB"
-          echo "ggml libs: $GGML_LIBS"
+            echo "HEADER_SEARCH_PATHS = $PWD/thirdparty/llama.cpp/build/include"
+            printf 'OTHER_LDFLAGS = %s' "$LLAMA_LIB"
+            for f in $GGML_LIBS; do printf ' %s' "$f"; done
+            echo ' -lc++'
+          } > "$RUNNER_TEMP/llama.xcconfig"
+          echo "--- llama.xcconfig ---"
+          cat "$RUNNER_TEMP/llama.xcconfig"
 
       - name: Build unsigned
         run: |
@@ -101,8 +101,7 @@ jobs:
           xcodebuild -project Sluice.xcodeproj -scheme Sluice \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            HEADER_SEARCH_PATHS='$(SRCROOT)/thirdparty/llama.cpp/build/include' \
-            '${{ steps.llamalibs.outputs.OTHER_LDFLAGS }}' \
+            -xcconfig "$RUNNER_TEMP/llama.xcconfig" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee xcodebuild.log | tail -40 || STATUS=$?
           if [ "$STATUS" -ne 0 ]; then
             echo "::error::xcodebuild exited with status $STATUS"
