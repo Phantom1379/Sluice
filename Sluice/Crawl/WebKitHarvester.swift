@@ -9,7 +9,7 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
 
     private static let ageGateDismissJS = """
     (function() {
-        var rx = /^(enter|i am 18|i'm 18|18\+|over 18|yes, i am|continue|agree|accept|confirm|proceed)/i;
+        var rx = /^(enter|i am 18|im 18|over 18|18|yes, i am|continue|agree|accept|confirm|proceed)/i;
         var nodes = document.querySelectorAll('button, a, input[type="button"], input[type="submit"]');
         for (var i = 0; i < nodes.length; i++) {
             var el = nodes[i];
