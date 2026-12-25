@@ -22,7 +22,7 @@ The iOS app builds as an unsigned IPA on GitHub Actions. Download the rolling `l
 
 Builds run on GitHub's macOS runners; expect queue delays at busy times.
 
-Build retriggers: 25 Dec 2026 11:08 UTC (attempt 7), after run 20 was killed by runner capacity 15 minutes in with no steps executed.
+Build retriggers: 25 Dec 2026 12:08 UTC (attempt 8), after run 21 (be071228) was killed by runner capacity 15 minutes in with no steps executed.
 
 ## License
 
