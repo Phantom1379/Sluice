@@ -62,6 +62,16 @@ final class ModelStore: NSObject, ObservableObject {
         start(model)
     }
 
+    private func fail(_ message: String) {
+        error = message
+        task?.cancel()
+        task = nil
+        target = nil
+        downloadingID = nil
+        progress = 0
+        startNext()
+    }
+
     func cancel() {
         task?.cancel()
         task = nil
@@ -79,8 +89,15 @@ final class ModelStore: NSObject, ObservableObject {
         Task { await AIEngine.shared.unload() }
     }
 
-    fileprivate func finish(_ location: URL) {
+    fileprivate func finish(_ location: URL, response: URLResponse?) {
         guard let model = target else { return }
+
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            try? FileManager.default.removeItem(at: location)
+            fail("download failed (HTTP \(http.statusCode)) — the model link is dead or gated")
+            return
+        }
+
         do {
             let destination = path(for: model)
             try? FileManager.default.removeItem(at: destination)
@@ -100,7 +117,8 @@ final class ModelStore: NSObject, ObservableObject {
 extension ModelStore: URLSessionDownloadDelegate {
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                didFinishDownloadingTo location: URL) {
-        Task { @MainActor in self.finish(location) }
+        let response = downloadTask.response
+        Task { @MainActor in self.finish(location, response: response) }
     }
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
@@ -109,5 +127,12 @@ extension ModelStore: URLSessionDownloadDelegate {
         guard totalBytesExpectedToWrite > 0 else { return }
         let value = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
         Task { @MainActor in self.progress = value }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                               didCompleteWithError error: Error?) {
+        guard let error else { return }
+        let message = error.localizedDescription
+        Task { @MainActor in self.fail("download failed: \(message)") }
     }
 }
