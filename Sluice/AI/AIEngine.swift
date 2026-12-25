@@ -95,12 +95,12 @@ actor AIEngine {
         var pointers: [UnsafeMutablePointer<CChar>] = []
         defer { pointers.forEach { free($0) } }
 
-        var chat = messages.map { message -> llama_chat_message in
-            let role = strdup(message.0)
-            let content = strdup(message.1)
+        var chat: [llama_chat_message] = []
+        for message in messages {
+            guard let role = strdup(message.0), let content = strdup(message.1) else { return nil }
             pointers.append(role)
             pointers.append(content)
-            return llama_chat_message(role: role, content: content)
+            chat.append(llama_chat_message(role: role, content: content))
         }
 
         var size = 8192
