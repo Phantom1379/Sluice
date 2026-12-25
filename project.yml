@@ -3,15 +3,9 @@ options:
   bundleIdPrefix: com.sluice
   deploymentTarget:
     iOS: "17.0"
-packages:
-  llama:
-    url: https://github.com/ggml-org/llama.cpp
-    branch: master
 targets:
   Sluice:
     type: application
-    dependencies:
-      - package: llama
     platform: iOS
     sources:
       - Sluice

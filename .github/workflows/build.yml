@@ -34,11 +34,73 @@ jobs:
           img.save("Sluice/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
           print("icon written")
           '
+      - name: Fetch llama.cpp (v1.2.0)
+        run: |
+          if [ ! -f thirdparty/llama.cpp/CMakeLists.txt ]; then
+            rm -rf thirdparty/llama.cpp
+            git clone --depth 1 --branch v1.2.0 https://github.com/ggml-org/llama.cpp thirdparty/llama.cpp
+          fi
+
+      - name: Build llama.cpp for iOS (CPU, static)
+        run: |
+          set -o pipefail
+          cd thirdparty/llama.cpp
+          STATUS=0
+          (cmake -B build \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_METAL=OFF \
+            -DGGML_BLAS=OFF \
+            -DGGML_ACCELERATE=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_COMMON=OFF \
+            -DLLAMA_BUILD_APP=OFF \
+            -DLLAMA_CURL=OFF \
+            -DBUILD_SHARED_LIBS=OFF \
+          ) 2>&1 | tee llama-build.log || STATUS=$?
+          if [ "$STATUS" -eq 0 ]; then
+            (cmake --build build -j "$(sysctl -n hw.ncpu)") 2>&1 | tee -a llama-build.log || STATUS=$?
+          fi
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::llama.cpp iOS cmake build failed (exit $STATUS)"
+            tail -60 llama-build.log
+            exit "$STATUS"
+          fi
+
+      - name: Install llama.cpp headers
+        run: |
+          mkdir -p thirdparty/llama.cpp/build/include
+          cp thirdparty/llama.cpp/include/llama.h thirdparty/llama.cpp/build/include/
+          cp thirdparty/llama.cpp/ggml/include/*.h thirdparty/llama.cpp/build/include/
+
+      - name: Resolve llama libs
+        id: llamalibs
+        run: |
+          LLAMA_LIB=$(find thirdparty/llama.cpp/build -name "libllama.a" | head -1)
+          GGML_LIBS=$(find thirdparty/llama.cpp/build -name "libggml*.a" | sort | tr '\n' ' ')
+          test -n "$LLAMA_LIB" || { echo "::error::libllama.a not found under thirdparty/llama.cpp/build"; find thirdparty/llama.cpp/build -name "*.a" 2>/dev/null | head -20; exit 1; }
+          test -n "$GGML_LIBS" || { echo "::error::no libggml*.a found under thirdparty/llama.cpp/build"; exit 1; }
+          {
+            printf 'OTHER_LDFLAGS=$(SRCROOT)/%s' "$LLAMA_LIB"
+            for f in $GGML_LIBS; do printf ' $(SRCROOT)/%s' "$f"; done
+            printf ' -lc++'
+          } > "$GITHUB_OUTPUT"
+          echo "libllama: $LLAMA_LIB"
+          echo "ggml libs: $GGML_LIBS"
+
       - name: Build unsigned
         run: |
           xcodebuild -project Sluice.xcodeproj -scheme Sluice \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
+            HEADER_SEARCH_PATHS='$(SRCROOT)/thirdparty/llama.cpp/build/include' \
+            '${{ steps.llamalibs.outputs.OTHER_LDFLAGS }}' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package IPA
         run: |
