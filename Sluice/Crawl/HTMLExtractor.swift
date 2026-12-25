@@ -32,13 +32,14 @@ struct HTMLExtractor {
         pattern: #"<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|og:video|og:video:secure_url|twitter:image|twitter:player:stream)["'][^>]+content\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
     private static let sourcePattern = try! NSRegularExpression(
-        pattern: #"<(?:source|video|audio)[^>]+src\s*=\s*["']([^"']{4,600})["']"#, options: [.caseInsensitive])
+        pattern: #"<(?:source|video|audio)[^>]+src\s*=\s*["']([^"']{4,600})["']"#,
+        options: [.caseInsensitive])
 
     func candidates(in html: String, pageURL: URL) -> [Candidate] {
         var byURL: [URL: Candidate] = [:]
         let ns = html as NSString
 
-        for tag in imgTag.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
+        for tag in Self.imgTag.matches(in: html, range: NSRange(location: 0, length: ns.length)) {
             let block = ns.substring(with: tag.range)
             guard let raw = firstCapture(Self.attributePattern, in: block),
                   let url = resolve(raw, pageURL) else { continue }
@@ -81,14 +82,14 @@ struct HTMLExtractor {
     }
 
     private func category(for url: URL) -> String? {
-        let meaningful = segments(of: url).filter { !genericSegments.contains($0) }
+        let meaningful = segments(of: url).filter { !Self.genericSegments.contains($0) }
         return meaningful.last ?? url.host
     }
 
     private func segments(of url: URL) -> [String] {
         url.path.split(separator: "/")
             .map { $0.lowercased().replacingOccurrences(of: "-", with: " ") }
-            .filter { $0.count > 2 && $0.count < 40 && !genericSegments.contains($0) }
+            .filter { $0.count > 2 && $0.count < 40 && !Self.genericSegments.contains($0) }
     }
 
     private func firstCapture(_ regex: NSRegularExpression, in text: String) -> String? {
@@ -98,27 +99,3 @@ struct HTMLExtractor {
         return ns.substring(with: match.range(at: 1))
     }
 
-    private func resolve(_ raw: String, _ pageURL: URL) -> URL? {
-        let cleaned = raw.replacingOccurrences(of: "&amp;", with: "&")
-        guard var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
-        guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        comps.fragment = nil
-        comps.queryItems = comps.queryItems?.filter { !$0.name.hasPrefix("utm_") }
-        url = comps.url ?? url
-        return isCandidate(url) ? url : nil
-    }
-
-    private func isCandidate(_ url: URL) -> Bool {
-        guard url.scheme == "https" || url.scheme == "http" else { return false }
-        if AdFilter.isAdURL(url) { return false }
-        let ext = url.pathExtension.lowercased()
-        let path = url.path.lowercased()
-        if Self.textExtensions.contains(ext) { return false }
-        if Self.mediaExtensions.contains(ext) {
-            return !Self.chromeFragments.contains { path.contains($0) }
-        }
-        guard let host = url.host?.lowercased(),
-              Self.knownHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return false }
-        return !Self.chromeFragments.contains { path.contains($0) }
-    }
-}
