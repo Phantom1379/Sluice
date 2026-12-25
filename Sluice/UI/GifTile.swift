@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct GifTile: View {
     let item: GifItem
@@ -8,46 +9,80 @@ struct GifTile: View {
 
     private var stagger: Double {
         let seed = Int(item.urlHash.prefix(4), radix: 16) ?? 0
-        return Double(seed % 10) * 0.02
+        return Double(seed % 10) * 0.015
     }
 
     var body: some View {
-        MediaThumbnail(item: item)
-            .aspectRatio(item.aspect, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(alignment: .bottom) { scrim }
-            .overlay(alignment: .topTrailing) { favoriteBadge }
-            .overlay(alignment: .bottomTrailing) { savedBadge }
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(Theme.line.opacity(0.9), lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture { store.selected = item }
-            .contextMenu {
-                Button {
-                    Task {
-                        if await store.download(item) != nil {
-                            saved = true
-                            Haptics.success()
-                        }
+        MediaThumbnail(item: item) { size in
+            store.updateDimensions(id: item.id, width: Int(size.width), height: Int(size.height))
+        }
+        .aspectRatio(item.aspect, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(alignment: .bottom) { scrim }
+        .overlay(alignment: .topLeading) { kindBadge }
+        .overlay(alignment: .topTrailing) { favoriteBadge }
+        .overlay(alignment: .bottomTrailing) { savedBadge }
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(store.selected?.id == item.id ? Theme.accent : Theme.line.opacity(0.9),
+                        lineWidth: store.selected?.id == item.id ? 2 : 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            store.selected = item
+            Haptics.tap()
+        }
+        .contextMenu {
+            Button {
+                Task {
+                    if await store.download(item) != nil {
+                        saved = true
+                        Haptics.success()
                     }
-                } label: {
-                    Label(item.kind.isVideo ? "Save video to Photos" : "Save to Photos",
-                          systemImage: "square.and.arrow.down")
                 }
-                Button { store.toggleFavorite(item.id); Haptics.tap() } label: {
-                    Label(item.isFavorite ? "Unfavorite" : "Favorite", systemImage: "star")
-                }
-                Button { store.selected = item } label: {
-                    Label("Details", systemImage: "info.circle")
-                }
+            } label: {
+                Label(item.kind.isVideo ? "Save video to Photos" : "Save to Photos",
+                      systemImage: "square.and.arrow.down")
             }
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 14)
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.32).delay(stagger)) { appeared = true }
+            Button {
+                UIPasteboard.general.string = item.remoteURL.absoluteString
+                Haptics.tap()
+            } label: {
+                Label("Copy URL", systemImage: "link")
             }
+            Button { store.toggleFavorite(item.id); Haptics.tap() } label: {
+                Label(item.isFavorite ? "Unfavorite" : "Favorite", systemImage: "star")
+            }
+            Button { store.selected = item } label: {
+                Label("Details", systemImage: "info.circle")
+            }
+            Button(role: .destructive) {
+                store.deleteItem(item.id)
+                Haptics.tap()
+            } label: {
+                Label("Remove", systemImage: "trash")
+            }
+        }
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 10)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.25).delay(stagger)) { appeared = true }
+        }
+    }
+
+    private var kindBadge: some View {
+        Text(item.kind.tag)
+            .font(Theme.mono(7, .bold))
+            .foregroundStyle(item.kind == .image ? Theme.fg : Theme.bg)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(
+                item.kind == .gif ? Theme.accent :
+                item.kind == .video ? Theme.teal :
+                Color.black.opacity(0.6)
+            )
+            .clipShape(Capsule())
+            .padding(6)
+            .allowsHitTesting(false)
     }
 
     private var scrim: some View {

@@ -21,12 +21,16 @@ final class AnimatingImageView: UIImageView {
 
 struct AnimatedImage: UIViewRepresentable {
     let url: URL
+    var referer: URL? = nil
+    var maxPixel: Int = 480
+    var contentMode: UIView.ContentMode = .scaleAspectFill
     @Binding var phase: LoadPhase
     var attempt: Int
+    var onSize: ((CGSize) -> Void)? = nil
 
     func makeUIView(context: Context) -> AnimatingImageView {
         let view = AnimatingImageView()
-        view.contentMode = .scaleAspectFill
+        view.contentMode = contentMode
         view.clipsToBounds = true
         view.backgroundColor = UIColor(Theme.surface)
         load(into: view, coordinator: context.coordinator)
@@ -34,6 +38,7 @@ struct AnimatedImage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: AnimatingImageView, context: Context) {
+        view.contentMode = contentMode
         guard context.coordinator.loaded != url || context.coordinator.attempt != attempt else { return }
         load(into: view, coordinator: context.coordinator)
     }
@@ -44,12 +49,15 @@ struct AnimatedImage: UIViewRepresentable {
         coordinator.loaded = url
         coordinator.attempt = attempt
         let target = url
+        let ref = referer
+        let limit = maxPixel
 
         Task { @MainActor in
-            let image = await ImageLoader.shared.image(for: target)
+            let image = await ImageLoader.shared.image(for: target, referer: ref, maxPixel: limit)
             guard coordinator.loaded == target, coordinator.attempt == attempt else { return }
             if let image {
                 view.image = image
+                onSize?(image.size)
                 phase = .ready
             } else {
                 phase = .failed

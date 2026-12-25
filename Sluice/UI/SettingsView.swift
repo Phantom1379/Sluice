@@ -2,32 +2,48 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var models: ModelStore
     @State private var confirming = false
-    @StateObject private var models = ModelStore()
+    @AppStorage("ignoreRobots") private var ignoreRobots = false
+    @AppStorage("privacyBlur") private var privacyBlur = true
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 section("crawl") {
-                    stepper("page budget", value: $store.pageBudget, range: 20...600)
+                    stepper("page budget", value: $store.pageBudget, range: 20...600, step: 20)
                     Toggle(isOn: $store.wholeSite) {
                         Text("crawl whole sites").font(Theme.mono(11)).foregroundStyle(Theme.fg)
                     }
                     .tint(Theme.accent)
-                    Text("whole-site crawls read the sitemap and follow internal links up to 5 levels, within the page budget. robots.txt is respected.")
+                    Text("whole-site crawls read the sitemap and follow internal links up to the source depth, within the page budget.")
+                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                    Toggle(isOn: $ignoreRobots) {
+                        Text("ignore robots.txt").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                    }
+                    .tint(Theme.accent)
+                    Text("crawls pages the site asks bots to skip. this can get your ip rate-limited.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
                     if store.pagesVisited > 0 {
-                        Text("pages this run: \(store.pagesVisited)")
+                        Text("pages this run: \(store.pagesVisited) · found: \(store.crawlFoundCount)")
                             .font(Theme.mono(9)).foregroundStyle(Theme.accent)
                     }
                 }
+                section("privacy") {
+                    Toggle(isOn: $privacyBlur) {
+                        Text("hide screen in app switcher").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                    }
+                    .tint(Theme.accent)
+                    Text("covers the display when switching apps or locking your phone.")
+                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                }
                 section("intelligence") {
                     Toggle(isOn: $store.useAI) {
-                        Text("ai filtering").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                        Text("uncensored local ai").font(Theme.mono(11)).foregroundStyle(Theme.fg)
                     }
                     .tint(Theme.accent)
 
-                    Text("an on-device model labels ambiguous items and expands searches. it never sees a network. heuristic filtering still runs underneath. one model downloads at a time; extra taps queue in order.")
+                    Text("an on-device abliterated model labels ambiguous items and expands searches without censorship. it never uses a network. one model downloads at a time; extra taps queue in order.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
 
                     ForEach(AIModel.catalog) { model in
@@ -48,14 +64,12 @@ struct SettingsView: View {
                         Text("clear image cache").font(Theme.mono(11)).foregroundStyle(Theme.accent)
                     }
                     Button { confirming = true } label: {
-                        Text("delete all sources and items").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                        Text("delete all sources and items").font(Theme.mono(11)).foregroundStyle(Theme.danger)
                     }
                 }
                 section("about") {
-                    Text("sluice 1.0").font(Theme.mono(10)).foregroundStyle(Theme.muted)
-                    Text("gifs, images and video. text and page chrome are filtered out.")
-                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
-                    Text("~70% of sites crawl on-device. challenge pages and login walls need a proxy.")
+                    Text("sluice 2.1 · iphone duo edition").font(Theme.mono(10)).foregroundStyle(Theme.muted)
+                    Text("gifs, images and video. ads and page chrome are filtered out; media stays uncensored and private.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
                 }
             }
@@ -107,16 +121,16 @@ struct SettingsView: View {
         }
     }
 
-    private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+    private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 10) -> some View {
         HStack {
             Text(title).font(Theme.mono(11)).foregroundStyle(Theme.fg)
             Spacer()
             HStack(spacing: 12) {
-                Button { if value.wrappedValue > range.lowerBound { value.wrappedValue -= 1 } } label: {
+                Button { value.wrappedValue = max(range.lowerBound, value.wrappedValue - step) } label: {
                     Image(systemName: "minus").font(.system(size: 10)).foregroundStyle(Theme.muted)
                 }
                 Text("\(value.wrappedValue)").font(Theme.mono(11)).foregroundStyle(Theme.accent)
-                Button { if value.wrappedValue < range.upperBound { value.wrappedValue += 1 } } label: {
+                Button { value.wrappedValue = min(range.upperBound, value.wrappedValue + step) } label: {
                     Image(systemName: "plus").font(.system(size: 10)).foregroundStyle(Theme.muted)
                 }
             }
@@ -129,9 +143,7 @@ struct SettingsView: View {
             content()
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+                .card(12)
         }
     }
 }

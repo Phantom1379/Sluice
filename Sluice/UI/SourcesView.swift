@@ -1,22 +1,39 @@
 import SwiftUI
+import UIKit
 
 struct SourcesView: View {
     @EnvironmentObject private var store: AppStore
     @State private var input = ""
 
+    private let depthCycle = [1, 2, 3, 5]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("paste a url").monoLabel(9)
+                    Text("paste a site or gallery url").monoLabel(9)
                     HStack(spacing: 7) {
-                        TextField("https://", text: $input)
-                            .font(Theme.mono(11)).foregroundStyle(Theme.fg)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .keyboardType(.URL).padding(10)
-                            .background(Theme.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
+                        HStack(spacing: 4) {
+                            TextField("https://", text: $input)
+                                .font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .keyboardType(.URL)
+                            Button {
+                                if let str = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   !str.isEmpty {
+                                    input = str
+                                    Haptics.tap()
+                                }
+                            } label: {
+                                Image(systemName: "doc.on.clipboard")
+                                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .padding(10)
+                        .background(Theme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
+
                         Button {
                             let value = input
                             input = ""
@@ -30,7 +47,7 @@ struct SourcesView: View {
                         .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     HStack(spacing: 10) {
-                        Text("one domain at a time · ads filtered")
+                        Text("gallery paths preserved · ads filtered · uncensored")
                             .font(Theme.mono(9)).foregroundStyle(Theme.faint)
                         if store.isCrawling {
                             Button { store.stopCrawl() } label: {
@@ -48,10 +65,9 @@ struct SourcesView: View {
                     Text("no sources yet").font(Theme.mono(11))
                         .foregroundStyle(Theme.muted).padding(.vertical, 24)
                 } else {
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(store.sources) { source in
                             sourceRow(source)
-                            Rectangle().fill(Theme.line).frame(height: 1)
                         }
                     }
                 }
@@ -61,12 +77,18 @@ struct SourcesView: View {
         .background(Theme.bg)
     }
 
+    private func nextDepth(after current: Int) -> Int {
+        guard let idx = depthCycle.firstIndex(of: current) else { return 2 }
+        return depthCycle[(idx + 1) % depthCycle.count]
+    }
+
     private func sourceRow(_ source: Source) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(source.host).font(Theme.mono(12))
+                    Text(source.displayLabel).font(Theme.mono(12))
                         .foregroundStyle(source.isEnabled ? Theme.fg : Theme.faint)
+                        .lineLimit(1)
                     Text("\(source.itemCount) items"
                          + (source.lastCrawledAt.map { " · " + $0.formatted(.relative(presentation: .numeric)) } ?? ""))
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
@@ -85,7 +107,7 @@ struct SourcesView: View {
                         .padding(.horizontal, 9).padding(.vertical, 5)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
                 }
-                Button { store.setDepth(source.crawlDepth == 1 ? 2 : 1, for: source.id) } label: {
+                Button { store.setDepth(nextDepth(after: source.crawlDepth), for: source.id) } label: {
                     Text("depth \(source.crawlDepth)").font(Theme.mono(9)).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 9).padding(.vertical, 5)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
@@ -104,8 +126,7 @@ struct SourcesView: View {
                 }
             }
         }
-        .padding(.horizontal, 4)
+        .padding(12)
         .card(10)
-        .padding(.vertical, 6)
     }
 }

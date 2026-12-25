@@ -22,10 +22,10 @@ struct OnboardingView: View {
                 .padding(.top, 12)
 
             VStack(alignment: .leading, spacing: 14) {
-                point("paste any url", "sluice crawls it for gifs, images and video")
-                point("no text", "logos, icons and page chrome get filtered out")
-                point("search it", "find anything again by title or category")
-                point("keep it", "save straight to photos, forever")
+                point("paste any url", "crawls galleries and sites for gifs, images and video")
+                point("zero censorship", "ads and chrome are filtered out — media stays untouched")
+                point("iphone duo ready", "adaptive outer & inner screens with seamless fold continuity")
+                point("keep it private", "save to photos or export to files, 100% on-device")
             }
             .padding(.top, 34)
 

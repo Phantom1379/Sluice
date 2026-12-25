@@ -6,6 +6,7 @@ enum LoadPhase: Equatable { case loading, ready, failed }
 
 struct MediaThumbnail: View {
     let item: GifItem
+    var onSize: ((CGSize) -> Void)? = nil
     @State private var phase: LoadPhase = .loading
     @State private var attempt = 0
 
@@ -17,9 +18,9 @@ struct MediaThumbnail: View {
                 if phase == .failed {
                     failure
                 } else if item.kind.isVideo {
-                    VideoPoster(url: item.remoteURL, phase: $phase, attempt: attempt)
+                    VideoPoster(url: item.remoteURL, referer: item.pageURL, phase: $phase, attempt: attempt, onSize: onSize)
                 } else {
-                    AnimatedImage(url: item.remoteURL, phase: $phase, attempt: attempt)
+                    AnimatedImage(url: item.remoteURL, referer: item.pageURL, maxPixel: 480, phase: $phase, attempt: attempt, onSize: onSize)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
 
@@ -49,8 +50,10 @@ struct MediaThumbnail: View {
 
 struct VideoPoster: View {
     let url: URL
+    var referer: URL? = nil
     @Binding var phase: LoadPhase
     var attempt: Int
+    var onSize: ((CGSize) -> Void)? = nil
     @State private var image: UIImage?
 
     var body: some View {
@@ -68,9 +71,10 @@ struct VideoPoster: View {
         }
         .task(id: attempt) {
             let target = url
-            let result = await ImageLoader.shared.thumbnail(for: target)
+            let result = await ImageLoader.shared.thumbnail(for: target, referer: referer)
             guard target == url else { return }
             image = result
+            if let result { onSize?(result.size) }
             phase = result == nil ? .failed : .ready
         }
     }
@@ -78,18 +82,21 @@ struct VideoPoster: View {
 
 struct LoopingVideo: UIViewRepresentable {
     let url: URL
+    var referer: URL? = nil
     var muted = true
     @Binding var failed: Bool
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
         view.backgroundColor = .black
-        context.coordinator.attach(url: url, muted: muted, to: view, failed: $failed)
+        context.coordinator.attach(url: url, referer: referer, muted: muted, to: view, failed: $failed)
         return view
     }
 
     func updateUIView(_ view: PlayerView, context: Context) {
-        if context.coordinator.url != url { context.coordinator.attach(url: url, muted: muted, to: view, failed: $failed) }
+        if context.coordinator.url != url {
+            context.coordinator.attach(url: url, referer: referer, muted: muted, to: view, failed: $failed)
+        }
         context.coordinator.setMuted(muted)
     }
 
@@ -103,7 +110,7 @@ struct LoopingVideo: UIViewRepresentable {
         private var looper: AVPlayerLooper?
         private var observer: NSKeyValueObservation?
 
-        func attach(url: URL, muted: Bool, to view: PlayerView, failed: Binding<Bool>) {
+        func attach(url: URL, referer: URL?, muted: Bool, to view: PlayerView, failed: Binding<Bool>) {
             stop()
             self.url = url
 
@@ -111,14 +118,21 @@ struct LoopingVideo: UIViewRepresentable {
                                                              options: [.mixWithOthers])
             try? AVAudioSession.sharedInstance().setActive(true)
 
-            let item = AVPlayerItem(url: url)
+            var headers: [String: String] = ["User-Agent": MediaValidator.userAgent]
+            if let ref = referer?.absoluteString ?? url.host.map({ "https://\($0)/" }) {
+                headers["Referer"] = ref
+            }
+            let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+            let item = AVPlayerItem(asset: asset)
             let player = AVQueuePlayer()
             player.automaticallyWaitsToMinimizeStalling = false
             player.isMuted = muted
             player.actionAtItemEnd = .advance
 
             observer = item.observe(\.status, options: [.new, .initial]) { observed, _ in
-                if observed.status == .failed { failed.wrappedValue = true }
+                if observed.status == .failed {
+                    DispatchQueue.main.async { failed.wrappedValue = true }
+                }
             }
 
             looper = AVPlayerLooper(player: player, templateItem: item)

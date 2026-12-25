@@ -22,7 +22,7 @@ struct SourceSidebar: View {
                     }
                     ForEach(store.sources) { source in
                         Button { store.filterSource = source.id } label: {
-                            row(title: source.host, detail: source.status ?? "\(source.itemCount)",
+                            row(title: source.displayLabel, detail: source.status ?? "\(source.itemCount)",
                                 active: store.filterSource == source.id, dimmed: !source.isEnabled)
                         }
                     }

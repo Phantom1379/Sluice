@@ -8,7 +8,7 @@ struct FeedView: View {
     @FocusState private var searchFocused: Bool
 
     private var items: [GifItem] {
-        onlyFavorites ? store.favoriteItems : store.visibleItems
+        store.filteredItems(onlyFavorites: onlyFavorites)
     }
 
     var body: some View {
@@ -37,7 +37,9 @@ struct FeedView: View {
                         }
                     }
                     .refreshable {
-                        if let id = store.filterSource {
+                        if store.sort == .shuffled {
+                            store.reshuffle()
+                        } else if let id = store.filterSource {
                             await store.crawl(id)
                         } else {
                             await store.crawlAll()
@@ -61,7 +63,7 @@ struct FeedView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 10))
                         .foregroundStyle(Theme.faint)
-                    TextField("search title or category", text: $store.searchText)
+                    TextField("search title, tag or category", text: $store.searchText)
                         .font(Theme.mono(11)).foregroundStyle(Theme.fg)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onSubmit { Task { await store.expandSearch() } }
@@ -78,9 +80,29 @@ struct FeedView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(searchFocused ? Theme.accent.opacity(0.55) : Theme.line, lineWidth: 1))
 
+                if onlyFavorites && !items.isEmpty {
+                    Button {
+                        Task { await store.saveAllFavorites() }
+                    } label: {
+                        Text(store.batchDownloading ? "saving…" : "save all")
+                            .font(Theme.mono(9, .semibold))
+                            .foregroundStyle(Theme.bg)
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                            .background(Theme.accentGradient)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .disabled(store.batchDownloading)
+                }
+
                 Menu {
                     ForEach(SortMode.allCases) { mode in
-                        Button { store.sort = mode } label: {
+                        Button {
+                            if mode == .shuffled && store.sort == .shuffled {
+                                store.reshuffle()
+                            } else {
+                                store.sort = mode
+                            }
+                        } label: {
                             Label(mode.label, systemImage: store.sort == mode ? "checkmark" : "")
                         }
                     }
@@ -96,7 +118,24 @@ struct FeedView: View {
             .padding(.horizontal, metrics.contentInset)
             .padding(.top, 8)
 
-            if !metrics.showsSidebar { filterChips }
+            if store.isCrawling {
+                HStack(spacing: 8) {
+                    ProgressView(value: Double(min(store.pagesVisited, store.pageBudget)),
+                                 total: Double(max(store.pageBudget, 1)))
+                        .tint(Theme.accent)
+                    Text("p\(store.pagesVisited)/\(store.pageBudget) · \(store.crawlFoundCount)")
+                        .font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                    Button("stop") { store.stopCrawl() }
+                        .font(Theme.mono(9, .semibold))
+                        .foregroundStyle(Theme.bg)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Theme.accent)
+                        .clipShape(Capsule())
+                }
+                .padding(.horizontal, metrics.contentInset)
+            }
+
+            filterChips
         }
         .padding(.bottom, 6)
         .overlay(alignment: .bottom) {
@@ -107,10 +146,17 @@ struct FeedView: View {
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                chip("ALL", active: store.filterSource == nil) { store.filterSource = nil }
-                ForEach(store.sources) { source in
-                    chip(source.host.uppercased(), active: store.filterSource == source.id) {
-                        store.filterSource = source.id
+                chip("ALL", active: store.filterKind == nil) { store.filterKind = nil }
+                ForEach(MediaKind.allCases, id: \.self) { kind in
+                    chip(kind.tag, active: store.filterKind == kind) { store.filterKind = kind }
+                }
+                if !metrics.showsSidebar {
+                    Divider().frame(height: 14).overlay(Theme.line)
+                    chip("ALL SITES", active: store.filterSource == nil) { store.filterSource = nil }
+                    ForEach(store.sources) { source in
+                        chip(source.host.uppercased(), active: store.filterSource == source.id) {
+                            store.filterSource = source.id
+                        }
                     }
                 }
             }
