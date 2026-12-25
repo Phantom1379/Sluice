@@ -38,8 +38,9 @@ struct SourceSidebar: View {
                 Text(store.isCrawling ? "crawling…" : "crawl all")
                     .font(Theme.mono(10, .medium)).foregroundStyle(Theme.bg)
                     .frame(maxWidth: .infinity).padding(.vertical, 9)
-                    .background(store.isCrawling ? Theme.faint : Theme.accent)
+                    .background(store.isCrawling ? AnyShapeStyle(Theme.faint) : AnyShapeStyle(Theme.accentGradient))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .accentGlow(8)
             }
             .disabled(store.isCrawling)
             .padding(12)
@@ -57,6 +58,11 @@ struct SourceSidebar: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 7)
         .background(active ? Theme.surface : .clear)
+        .overlay(alignment: .leading) {
+            if active {
+                Rectangle().fill(Theme.accentGradient).frame(width: 2)
+            }
+        }
         .contentShape(Rectangle())
     }
 }
@@ -73,7 +79,7 @@ struct GateMark: View {
 
     private func bar(_ size: CGFloat, _ offset: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: size * 0.1)
-            .fill(Theme.accent)
+            .fill(LinearGradient(colors: [Theme.accent, Theme.teal], startPoint: .bottom, endPoint: .top))
             .frame(width: size * 0.2, height: size)
             .offset(y: offset)
     }

@@ -22,3 +22,30 @@ extension View {
             .tracking(0.8)
     }
 }
+
+extension Theme {
+    static let accentDeep = Color(red: 0.353, green: 0.690, blue: 0.294)
+    static let teal = Color(red: 0.243, green: 0.804, blue: 0.725)
+
+    static var accentGradient: LinearGradient {
+        LinearGradient(colors: [accent, teal],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    static var edgeGradient: LinearGradient {
+        LinearGradient(colors: [accent.opacity(0.65), line, line],
+                       startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+extension View {
+    func card(_ corner: CGFloat = 12) -> some View {
+        background(Theme.surface)
+            .overlay(RoundedRectangle(cornerRadius: corner).stroke(Theme.line, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: corner))
+    }
+
+    func accentGlow(_ radius: CGFloat = 10) -> some View {
+        shadow(color: Theme.accent.opacity(0.35), radius: radius)
+    }
+}

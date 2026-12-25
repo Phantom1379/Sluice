@@ -1,36 +1,64 @@
 import SwiftUI
 import UIKit
 
+final class AnimatingImageView: UIImageView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { resume() }
+    }
+
+    override var image: UIImage? {
+        didSet { resume() }
+    }
+
+    private func resume() {
+        guard let frames = image?.images, !frames.isEmpty else { return }
+        animationRepeatCount = 0
+        guard window != nil else { return }
+        if !isAnimating { startAnimating() }
+    }
+}
+
 struct AnimatedImage: UIViewRepresentable {
     let url: URL
+    @Binding var phase: LoadPhase
+    var attempt: Int
 
-    func makeUIView(context: Context) -> UIImageView {
-        let view = UIImageView()
+    func makeUIView(context: Context) -> AnimatingImageView {
+        let view = AnimatingImageView()
         view.contentMode = .scaleAspectFill
         view.clipsToBounds = true
         view.backgroundColor = UIColor(Theme.surface)
-        context.coordinator.url = url
-        load(into: view, url: url)
+        load(into: view, coordinator: context.coordinator)
         return view
     }
 
-    func updateUIView(_ view: UIImageView, context: Context) {
-        if context.coordinator.url != url {
-            context.coordinator.url = url
-            view.image = nil
-            load(into: view, url: url)
-        }
+    func updateUIView(_ view: AnimatingImageView, context: Context) {
+        guard context.coordinator.loaded != url || context.coordinator.attempt != attempt else { return }
+        load(into: view, coordinator: context.coordinator)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    private func load(into view: UIImageView, url: URL) {
+    private func load(into view: AnimatingImageView, coordinator: Coordinator) {
+        coordinator.loaded = url
+        coordinator.attempt = attempt
+        let target = url
+
         Task { @MainActor in
-            guard let image = await ImageLoader.shared.image(for: url) else { return }
-            view.image = image
-            if image.images != nil { view.startAnimating() }
+            let image = await ImageLoader.shared.image(for: target)
+            guard coordinator.loaded == target, coordinator.attempt == attempt else { return }
+            if let image {
+                view.image = image
+                phase = .ready
+            } else {
+                phase = .failed
+            }
         }
     }
 
-    final class Coordinator { var url: URL? }
+    final class Coordinator {
+        var loaded: URL?
+        var attempt = 0
+    }
 }

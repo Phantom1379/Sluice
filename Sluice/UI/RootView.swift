@@ -23,7 +23,13 @@ struct RootView: View {
         GeometryReader { geo in
             let metrics = LayoutMetrics(width: geo.size.width)
             Group {
-                if metrics.showsSidebar { splitLayout(metrics) } else { compactLayout(metrics) }
+                if !store.hasOnboarded {
+                    OnboardingView()
+                } else if metrics.showsSidebar {
+                    splitLayout(metrics)
+                } else {
+                    compactLayout(metrics)
+                }
             }
             .environment(\.layout, metrics)
             .onChange(of: metrics.band) { _, newBand in
@@ -77,7 +83,7 @@ struct RootView: View {
             if let item = store.selected {
                 Divider().overlay(Theme.line)
                 DetailPanel(item: item, isPanel: true)
-                    .frame(width: 300)
+                    .frame(width: 320)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
@@ -86,6 +92,7 @@ struct RootView: View {
 
     private var splitHeader: some View {
         HStack(spacing: 16) {
+            GateMark(size: 12)
             ForEach([Tab.feed, .saved, .sources, .settings]) { entry in
                 Button { tab = entry } label: {
                     Text(entry.title).font(Theme.mono(11)).tracking(1)
@@ -98,25 +105,40 @@ struct RootView: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Theme.edgeGradient).frame(height: 1)
+        }
     }
 
     private func tabBar(_ metrics: LayoutMetrics) -> some View {
-        HStack {
+        HStack(spacing: 0) {
             ForEach(Tab.allCases) { entry in
-                Button { tab = entry } label: {
+                Button {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { tab = entry }
+                    Haptics.tap()
+                } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: entry.symbol).font(.system(size: 15))
+                        Image(systemName: entry.symbol)
+                            .font(.system(size: 15, weight: tab == entry ? .semibold : .regular))
+                            .scaleEffect(tab == entry ? 1.06 : 1)
                         Text(entry.title).font(Theme.mono(9))
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(Theme.accentGradient)
+                            .frame(width: tab == entry ? 18 : 0, height: 2)
                     }
                     .frame(maxWidth: .infinity)
                     .foregroundStyle(tab == entry ? Theme.accent : Theme.faint)
+                    .animation(.easeInOut(duration: 0.16), value: tab)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
         .padding(.top, 9)
         .padding(.bottom, metrics.band == .outer ? 6 : 14)
         .background(Theme.bg)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .top) {
+            Rectangle().fill(Theme.edgeGradient).frame(height: 1)
+        }
     }
 }
