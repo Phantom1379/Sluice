@@ -37,8 +37,9 @@ enum SortMode: String, CaseIterable, Identifiable {
 struct Source: Codable, Identifiable, Hashable {
     var id = UUID()
     var host: String
+    var startURL: String?
     var isEnabled = true
-    var crawlDepth = 1
+    var crawlDepth = 2
     var paginationPattern: String?
     var lastCrawledAt: Date?
     var itemCount = 0
@@ -47,13 +48,29 @@ struct Source: Codable, Identifiable, Hashable {
     var pageBudget: Int?
     var createdAt = Date()
 
-    var baseURL: URL? { URL(string: "https://\(host)/") }
+    var baseURL: URL? {
+        if let startURL, let url = URL(string: startURL) { return url }
+        return URL(string: "https://\(host)/")
+    }
+
+    var displayLabel: String {
+        guard let url = baseURL else { return host }
+        let path = url.path
+        if path.isEmpty || path == "/" { return host }
+        let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
+        return host + trimmed
+    }
+
+    var canonicalKey: String {
+        baseURL.map(URLNormalizer.canonical) ?? host.lowercased()
+    }
 }
 
 struct GifItem: Codable, Identifiable, Hashable {
     var id = UUID()
     var urlHash: String
     var remoteURL: URL
+    var pageURL: URL?
     var kind: MediaKind
     var width: Int?
     var height: Int?
@@ -67,8 +84,8 @@ struct GifItem: Codable, Identifiable, Hashable {
     var isSaved = false
 
     var aspect: Double {
-        guard let w = width, let h = height, h > 0 else { return 1 }
-        return min(max(Double(w) / Double(h), 0.6), 1.7)
+        guard let w = width, let h = height, w > 0, h > 0 else { return 1 }
+        return min(max(Double(w) / Double(h), 0.55), 1.85)
     }
 
     var displayTitle: String {

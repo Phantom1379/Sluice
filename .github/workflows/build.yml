@@ -17,6 +17,9 @@ jobs:
       - name: Generate app icon
         run: |
           python3 -m pip install --user --quiet pillow || python3 -m pip install --user --quiet --break-system-packages pillow
+          mkdir -p Sluice/Assets.xcassets/AppIcon.appiconset
+          echo '{"info":{"author":"xcode","version":1}}' > Sluice/Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"AppIcon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Sluice/Assets.xcassets/AppIcon.appiconset/Contents.json
           python3 -c '
           from PIL import Image, ImageDraw
           W = 1024
@@ -93,6 +96,11 @@ jobs:
           } > "$RUNNER_TEMP/llama.xcconfig"
           echo "--- llama.xcconfig ---"
           cat "$RUNNER_TEMP/llama.xcconfig"
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
 
       - name: Build unsigned
         run: |

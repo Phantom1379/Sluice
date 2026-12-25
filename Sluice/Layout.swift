@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum DeviceBand: Equatable {
-    case outer, half, innerPortrait, inner, wide
+    case outer           // iPhone Duo folded (466 x 678 pt) & standard compact phones
+    case splitCompact    // iPhone Duo Split View narrow pane
+    case innerPortrait   // iPhone Duo unfolded portrait (~626 pt)
+    case innerLandscape  // iPhone Duo unfolded landscape (~890 pt)
+    case wide            // iPad / wide desktop windows
 
     static func band(for width: CGFloat, height: CGFloat) -> DeviceBand {
-        if width >= 760 { return .wide }
-        if width >= 520 { return height > width ? .innerPortrait : .inner }
-        if width >= 430 { return .half }
+        if width >= 1024 { return .wide }
+        if width >= 760 { return .innerLandscape }
+        if width >= 540 { return .innerPortrait }
+        if width >= 430 { return width < 480 && height < 720 ? .outer : .splitCompact }
         return .outer
     }
 }
@@ -18,31 +23,40 @@ struct LayoutMetrics: Equatable {
     var showsSidebar: Bool
     var detailIsPanel: Bool
     var contentInset: CGFloat
+    var isShortViewport: Bool
+    var sidebarWidth: CGFloat
+    var detailWidth: CGFloat
 
     init(width: CGFloat, height: CGFloat) {
         band = DeviceBand.band(for: width, height: height)
+        isShortViewport = height < 700
         switch band {
         case .outer:
-            columns = 2; gutter = 3; showsSidebar = false
-            detailIsPanel = false; contentInset = 3
-        case .half:
-            columns = 3; gutter = 4; showsSidebar = false
-            detailIsPanel = false; contentInset = 5
+            columns = 2; gutter = 4; showsSidebar = false
+            detailIsPanel = false; contentInset = 6
+            sidebarWidth = 0; detailWidth = 0
+        case .splitCompact:
+            columns = 2; gutter = 5; showsSidebar = false
+            detailIsPanel = false; contentInset = 6
+            sidebarWidth = 0; detailWidth = 0
         case .innerPortrait:
-            columns = 4; gutter = 5; showsSidebar = false
-            detailIsPanel = false; contentInset = 7
-        case .inner:
-            columns = 3; gutter = 5; showsSidebar = true
-            detailIsPanel = true; contentInset = 5
-        case .wide:
-            columns = 4; gutter = 6; showsSidebar = true
+            columns = 3; gutter = 6; showsSidebar = false
             detailIsPanel = true; contentInset = 8
+            sidebarWidth = 0; detailWidth = 285
+        case .innerLandscape:
+            columns = 3; gutter = 6; showsSidebar = true
+            detailIsPanel = true; contentInset = 8
+            sidebarWidth = 205; detailWidth = 315
+        case .wide:
+            columns = 4; gutter = 8; showsSidebar = true
+            detailIsPanel = true; contentInset = 10
+            sidebarWidth = 230; detailWidth = 345
         }
     }
 }
 
 private struct LayoutMetricsKey: EnvironmentKey {
-    static let defaultValue = LayoutMetrics(width: 390, height: 844)
+    static let defaultValue = LayoutMetrics(width: 466, height: 678)
 }
 
 extension EnvironmentValues {

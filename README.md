@@ -1,31 +1,19 @@
 # Sluice
 
-Paste a URL. Sluice crawls it for GIFs, images and video, drops them into an on-device library you can browse, search and sort, and keeps everything private on your phone.
+Paste any site or gallery URL. Sluice crawls it for GIFs, images, and video, streams them live into an on-device library you can browse, search, sort, and download, and keeps everything private on your phone.
 
-## Features
+## Features (v2.1 · iPhone Duo Edition)
 
-- **Whole-site crawl** — pastes a URL and follows it across the site, collecting media as it goes
-- **Ad filter** — strips ad hosts, ad paths, tracking pixels and ad blocks out of pages before they reach your library
-- **On-device AI** — runs small LLMs locally through llama.cpp (no network, no account) to classify, describe and auto-sort what it finds; ships with the Hermes 2 Uncensored 7B model in its catalog
-- **Smart search and sort** — filter by kind (GIF / image / video), search by what the AI saw, sort your way
-- **Built for iPhone Duo** — 2 columns on the cover display, 3 to 4 unfolded; everything runs on-device
-
-## Media filters
-
-Sluice skips file types that are never media (svg, txt, pdf, json, xml, css, js, html, rss, ico) and ignores logos, favicons, sprites and 1x1 tracking pixels.
-
-About 70% of sites crawl fully on-device; the rest fall back to the app's link resolver.
+- **iPhone Duo native layout** — `UIRequiresFullScreen: false` with tuned breakpoints for the 5.4" outer screen (`466×678 pt`), Split View, and 7.6" inner portrait/landscape screens, preserving your selected item and scroll position across fold/unfold.
+- **Preserved gallery URLs & live crawling** — Paste a root domain or a specific gallery/tag URL; results stream into the masonry grid in real time with working Stop, configurable depth (`1–5`), `srcset`/CSS extraction, 6× concurrent validation, and automatic 18+ age-gate dismissal.
+- **CDN-aware playback & downloads** — Sends the originating page `Referer` for thumbnails, looping MP4 playback, and streaming disk downloads. Save directly to Apple Photos, batch-save Favorites, or export the raw file to Files/AirDrop.
+- **Uncensored local AI** — Optional on-device abliterated Qwen 2.5 GGUF models (`0.5B`, `1.5B`, `7B`) via `llama.cpp` label ambiguous items and expand searches without censoring lawful adult/NSFW content.
+- **Built-in privacy** — App Switcher privacy screen hides your feed when backgrounded, and Export to Files lets you keep downloads out of your main Photos library.
 
 ## Build
 
-The iOS app builds as an unsigned IPA on GitHub Actions. Download the rolling `latest` release and sign it yourself.
-
-Builds run on GitHub's macOS runners; expect queue delays at busy times.
-
-Build retriggers: 25 Dec 2026 13:40 UTC (attempt 10), after run 25 (0d4457d9 retrigger) was killed by runner capacity before acquiring a runner.
+Generate the Xcode project with `xcodegen generate` or push to GitHub Actions (`.github/workflows/build.yml`) to build the unsigned IPA.
 
 ## License
 
 MIT
-
-Media stays the copyright of its creators.
