@@ -21,7 +21,7 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let metrics = LayoutMetrics(width: geo.size.width)
+            let metrics = LayoutMetrics(width: geo.size.width, height: geo.size.height)
             Group {
                 if !store.hasOnboarded {
                     OnboardingView()
