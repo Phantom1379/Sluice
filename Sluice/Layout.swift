@@ -1,0 +1,46 @@
+import SwiftUI
+
+enum DeviceBand: Equatable {
+    case outer, inner, wide
+
+    static func band(for width: CGFloat) -> DeviceBand {
+        if width >= 760 { return .wide }
+        if width >= 520 { return .inner }
+        return .outer
+    }
+}
+
+struct LayoutMetrics: Equatable {
+    var band: DeviceBand
+    var columns: Int
+    var gutter: CGFloat
+    var showsSidebar: Bool
+    var detailIsPanel: Bool
+    var contentInset: CGFloat
+
+    init(width: CGFloat) {
+        band = DeviceBand.band(for: width)
+        switch band {
+        case .outer:
+            columns = 2; gutter = 3; showsSidebar = false
+            detailIsPanel = false; contentInset = 3
+        case .inner:
+            columns = 3; gutter = 5; showsSidebar = true
+            detailIsPanel = true; contentInset = 5
+        case .wide:
+            columns = 4; gutter = 6; showsSidebar = true
+            detailIsPanel = true; contentInset = 8
+        }
+    }
+}
+
+private struct LayoutMetricsKey: EnvironmentKey {
+    static let defaultValue = LayoutMetrics(width: 390)
+}
+
+extension EnvironmentValues {
+    var layout: LayoutMetrics {
+        get { self[LayoutMetricsKey.self] }
+        set { self[LayoutMetricsKey.self] = newValue }
+    }
+}
