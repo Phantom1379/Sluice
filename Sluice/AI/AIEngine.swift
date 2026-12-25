@@ -92,7 +92,7 @@ actor AIEngine {
     private func applyTemplate(_ messages: [(String, String)]) -> String? {
         guard let model, let template else { return nil }
 
-        var pointers: [UnsafeMutablePointer<CChar?>] = []
+        var pointers: [UnsafeMutablePointer<CChar>] = []
         defer { pointers.forEach { free($0) } }
 
         var chat = messages.map { message -> llama_chat_message in
