@@ -34,3 +34,5 @@ placeholder, divider, separator.
 ~70% of sites crawl on-device. Hard challenge pages, login walls and
 canvas galleries return nothing; each source reports its own health.
 Media stays the copyright of its creators.
+
+Builds run on GitHub's macOS runners; expect queue delays at busy times.
