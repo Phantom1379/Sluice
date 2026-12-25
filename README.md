@@ -8,9 +8,9 @@ unfolded, state survives the fold.
 
 ## Build an IPA
 
-Push to main. The `build` workflow produces an unsigned `Sluice.ipa`
-artifact. Tag a commit to attach it to a Release. Install via AltStore,
-SideStore or Sideloadly.
+Every push to main runs the `build` workflow and publishes the unsigned
+`Sluice.ipa` to the rolling release at Releases → latest. Install via
+AltStore, SideStore or Sideloadly.
 
 ## Layout
 
