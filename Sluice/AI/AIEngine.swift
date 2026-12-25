@@ -105,12 +105,12 @@ actor AIEngine {
 
         var size = 8192
         var buffer = [CChar](repeating: 0, count: size)
-        let result = llama_chat_apply_template(model, template, &chat, chat.count, true, &buffer, Int32(size))
+        let result = llama_chat_apply_template(template, &chat, chat.count, true, &buffer, Int32(size))
         guard result > 0 else { return nil }
         if result > size {
             size = Int(result)
             buffer = [CChar](repeating: 0, count: size)
-            guard llama_chat_apply_template(model, template, &chat, chat.count, true, &buffer, Int32(size)) > 0
+            guard llama_chat_apply_template(template, &chat, chat.count, true, &buffer, Int32(size)) > 0
             else { return nil }
         }
         return String(cString: buffer)
