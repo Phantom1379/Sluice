@@ -96,12 +96,21 @@ jobs:
 
       - name: Build unsigned
         run: |
+          set -o pipefail
+          STATUS=0
           xcodebuild -project Sluice.xcodeproj -scheme Sluice \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             HEADER_SEARCH_PATHS='$(SRCROOT)/thirdparty/llama.cpp/build/include' \
             '${{ steps.llamalibs.outputs.OTHER_LDFLAGS }}' \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee xcodebuild.log | tail -40 || STATUS=$?
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::xcodebuild exited with status $STATUS"
+            grep -E "error: |fatal error:" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
+              echo "::error::${line:0:300}"
+            done
+            exit "$STATUS"
+          fi
       - name: Package IPA
         run: |
           mkdir -p out/Payload
