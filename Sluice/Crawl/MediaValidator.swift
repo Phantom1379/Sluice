@@ -22,23 +22,36 @@ struct MediaValidator {
     ]
 
     func validate(_ url: URL) async -> MediaKind? {
+        if let kind = await probe(url, referer: true) { return kind }
+        return await probe(url, referer: false)
+    }
+
+    private func probe(_ url: URL, referer: Bool) async -> MediaKind? {
+        if let kind = await request(url, referer: referer, head: true) { return kind }
+        return await request(url, referer: referer, head: false)
+    }
+
+    private func request(_ url: URL, referer: Bool, head: Bool) async -> MediaKind? {
         var request = URLRequest(url: url, timeoutInterval: 15)
-        request.httpMethod = "HEAD"
+        request.httpMethod = head ? "HEAD" : "GET"
         request.setValue(MediaValidator.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("https://\(url.host ?? "")/", forHTTPHeaderField: "Referer")
         request.setValue("image/avif,image/webp,image/gif,image/*,video/*;q=0.9,*/*;q=0.5",
                          forHTTPHeaderField: "Accept")
-        guard let (_, response) = try? await URLSession.shared.data(for: request),
+        if referer { request.setValue("https://\(url.host ?? "")/", forHTTPHeaderField: "Referer") }
+        if !head { request.setValue("bytes=0-1023", forHTTPHeaderField: "Range") }
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse,
-              http.statusCode == 200,
+              http.statusCode == 200 || http.statusCode == 206,
               let mime = http.mimeType?.lowercased(),
               let rule = Self.rules[mime] else { return nil }
+
         let size = http.expectedContentLength
         if size > 0, size < rule.minBytes { return nil }
         if size > rule.maxBytes { return nil }
-        if rule.kind == .video, size <= 0 {
-            guard HTMLExtractor.videoExtensions.contains(url.pathExtension.lowercased()) else { return nil }
-        }
+        if rule.kind == .video, size <= 0,
+           !HTMLExtractor.videoExtensions.contains(url.pathExtension.lowercased()) { return nil }
+        if !head, data.isEmpty { return nil }
         return rule.kind
     }
 

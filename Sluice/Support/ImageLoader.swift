@@ -12,25 +12,26 @@ actor ImageLoader {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         disk = base.appendingPathComponent("Media", isDirectory: true)
         try? FileManager.default.createDirectory(at: disk, withIntermediateDirectories: true)
-        memory.countLimit = 90
-        memory.totalCostLimit = 180 * 1024 * 1024
+        memory.countLimit = 120
+        memory.totalCostLimit = 200 * 1024 * 1024
     }
 
     func image(for url: URL) async -> UIImage? {
         if let cached = memory.object(forKey: url as NSURL) { return cached }
         if let task = inFlight[url] { return await task.value }
+
         let task = Task<UIImage?, Never> { [disk] in
             let file = disk.appendingPathComponent(url.absoluteString.sha256)
-            let data: Data
-            if let cached = try? Data(contentsOf: file) {
-                data = cached
-            } else {
-                guard let fetched = try? await ImageLoader.fetch(url) else { return nil }
-                try? fetched.write(to: file)
-                data = fetched
+            var data: Data?
+            if let cached = try? Data(contentsOf: file) { data = cached }
+            if data == nil {
+                data = try? await ImageLoader.fetch(url)
+                if let data { try? data.write(to: file) }
             }
-            return UIImage(data: data)
+            guard let data, let image = UIImage(data: data) else { return nil }
+            return image
         }
+
         inFlight[url] = task
         let image = await task.value
         inFlight[url] = nil
@@ -42,15 +43,19 @@ actor ImageLoader {
         let holder = URL(string: url.absoluteString + "#thumb")!
         if let cached = memory.object(forKey: holder as NSURL) { return cached }
         if let task = inFlight[holder] { return await task.value }
+
         let task = Task<UIImage?, Never> {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 800, height: 800)
+            generator.maximumSize = CGSize(width: 900, height: 900)
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
-            guard let cg = try? await generator.image(at: CMTime(seconds: 0.4, preferredTimescale: 600)).image else { return nil }
-            return UIImage(cgImage: cg)
+            if let cg = try? await generator.image(at: CMTime(seconds: 0.3, preferredTimescale: 600)).image {
+                return UIImage(cgImage: cg)
+            }
+            return await self.image(for: url)
         }
+
         inFlight[holder] = task
         let image = await task.value
         inFlight[holder] = nil
@@ -73,11 +78,19 @@ actor ImageLoader {
     }
 
     private static func fetch(_ url: URL) async throws -> Data {
+        if let data = try? await fetch(url, referer: true) { return data }
+        return try await fetch(url, referer: false)
+    }
+
+    private static func fetch(_ url: URL, referer: Bool) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 45)
         request.setValue(MediaValidator.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("https://\(url.host ?? "")/", forHTTPHeaderField: "Referer")
+        request.setValue("image/avif,image/webp,image/gif,image/*,video/*;q=0.9,*/*;q=0.5",
+                         forHTTPHeaderField: "Accept")
+        if referer { request.setValue("https://\(url.host ?? "")/", forHTTPHeaderField: "Referer") }
+
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty else {
             throw URLError(.badServerResponse)
         }
         return data

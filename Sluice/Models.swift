@@ -17,8 +17,20 @@ enum MediaKind: String, Codable, CaseIterable {
     }
 
     func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(rawValue)
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
+}
+
+enum SortMode: String, CaseIterable, Identifiable {
+    case newest, oldest, shuffled
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .newest: "newest"
+        case .oldest: "oldest"
+        case .shuffled: "shuffle"
+        }
     }
 }
 
@@ -31,6 +43,8 @@ struct Source: Codable, Identifiable, Hashable {
     var lastCrawledAt: Date?
     var itemCount = 0
     var status: String?
+    var wholeSite: Bool?
+    var pageBudget: Int?
     var createdAt = Date()
 
     var baseURL: URL? { URL(string: "https://\(host)/") }
@@ -43,6 +57,9 @@ struct GifItem: Codable, Identifiable, Hashable {
     var kind: MediaKind
     var width: Int?
     var height: Int?
+    var title: String?
+    var category: String?
+    var tags: [String]?
     var sourceID: UUID?
     var sourceHost: String?
     var discoveredAt = Date()
@@ -52,6 +69,24 @@ struct GifItem: Codable, Identifiable, Hashable {
     var aspect: Double {
         guard let w = width, let h = height, h > 0 else { return 1 }
         return min(max(Double(w) / Double(h), 0.6), 1.7)
+    }
+
+    var displayTitle: String {
+        if let title, !title.isEmpty { return title }
+        let name = remoteURL.deletingPathExtension().lastPathComponent
+        let cleaned = name.replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? (remoteURL.host ?? "untitled") : cleaned
+    }
+
+    var displayCategory: String {
+        category ?? sourceHost ?? "unsorted"
+    }
+
+    var searchHaystack: String {
+        ([displayTitle, displayCategory, sourceHost ?? ""] + (tags ?? []) + [kind.rawValue])
+            .joined(separator: " ").lowercased()
     }
 
     var pathLabel: String {
@@ -74,4 +109,5 @@ struct GifItem: Codable, Identifiable, Hashable {
 struct Snapshot: Codable {
     var sources: [Source] = []
     var items: [GifItem] = []
+    var hasOnboarded = false
 }
