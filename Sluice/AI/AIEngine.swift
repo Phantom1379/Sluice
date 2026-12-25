@@ -74,7 +74,7 @@ actor AIEngine {
 
         for _ in 0..<maxTokens {
             let token = llama_sampler_sample(sampler, context, -1)
-            if llama_token_is_eog(model, token) { break }
+            if llama_vocab_is_eog(llama_model_get_vocab(model), token) { break }
             llama_sampler_accept(sampler, token)
 
             let written = llama_token_to_piece(model, token, &buffer, 256, 0, true)
@@ -92,7 +92,7 @@ actor AIEngine {
     private func applyTemplate(_ messages: [(String, String)]) -> String? {
         guard let model, let template else { return nil }
 
-        var pointers: [UnsafeMutablePointer<CChar>?] = []
+        var pointers: [UnsafeMutablePointer<CChar?>] = []
         defer { pointers.forEach { free($0) } }
 
         var chat = messages.map { message -> llama_chat_message in
