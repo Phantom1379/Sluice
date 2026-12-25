@@ -16,6 +16,7 @@ struct SourcesView: View {
                             .keyboardType(.URL).padding(10)
                             .background(Theme.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
                         Button {
                             let value = input
                             input = ""
@@ -23,12 +24,24 @@ struct SourcesView: View {
                         } label: {
                             Text("crawl").font(Theme.mono(11, .medium)).foregroundStyle(Theme.bg)
                                 .padding(.horizontal, 16).padding(.vertical, 11)
-                                .background(Theme.accent).clipShape(RoundedRectangle(cornerRadius: 6))
+                                .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 6))
+                                .accentGlow(8)
                         }
                         .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    Text("one domain at a time, one second apart")
-                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                    HStack(spacing: 10) {
+                        Text("one domain at a time · ads filtered")
+                            .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                        if store.isCrawling {
+                            Button { store.stopCrawl() } label: {
+                                Text("stop").font(Theme.mono(9, .medium))
+                                    .foregroundStyle(Theme.bg)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(Theme.accent)
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                            }
+                        }
+                    }
                 }
 
                 if store.sources.isEmpty {
@@ -77,12 +90,22 @@ struct SourcesView: View {
                         .padding(.horizontal, 9).padding(.vertical, 5)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
                 }
+                Button { store.setWholeSite(!(source.wholeSite ?? true), for: source.id) } label: {
+                    Text((source.wholeSite ?? true) ? "whole site" : "page only")
+                        .font(Theme.mono(9))
+                        .foregroundStyle((source.wholeSite ?? true) ? Theme.bg : Theme.muted)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background((source.wholeSite ?? true) ? Theme.accent : .clear)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
+                }
                 Spacer()
                 Button { store.removeSource(source.id) } label: {
                     Text("remove").font(Theme.mono(9)).foregroundStyle(Theme.faint)
                 }
             }
         }
-        .padding(.vertical, 12)
+        .padding(.horizontal, 4)
+        .card(10)
+        .padding(.vertical, 6)
     }
 }

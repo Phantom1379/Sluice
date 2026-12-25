@@ -12,10 +12,21 @@ final class AppStore: ObservableObject {
     @Published var isCrawling = false
     @Published var maxPages = 8
     @Published var globalDepth = 1
+    @Published var searchText = ""
+    @Published var sort: SortMode = .newest
+    @Published var renderLimit = 200
+    @Published var hasOnboarded = false
+    @Published var wholeSite = true
+    @Published var pageBudget = 120
+    @Published var pagesVisited = 0
+    @Published var useAI = false
+    @Published var aiExpanded: [String] = []
+    var aiReady = false
 
     private let engine = CrawlEngine()
     private let fileURL: URL
     private var pendingSave: Task<Void, Never>?
+    private var crawlTask: Task<Void, Never>?
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -25,8 +36,40 @@ final class AppStore: ObservableObject {
     }
 
     var visibleItems: [GifItem] {
-        let base = filterSource.map { id in items.filter { $0.sourceID == id } } ?? items
-        return base.sorted { $0.discoveredAt > $1.discoveredAt }
+        var base = filterSource.map { id in items.filter { $0.sourceID == id } } ?? items
+        let tokens = searchText.lowercased()
+            .split(separator: " ").map(String.init).filter { !$0.isEmpty }
+        if !tokens.isEmpty {
+            base = base.filter { item in
+                let haystack = item.searchHaystack
+                if tokens.allSatisfy({ haystack.contains($0) }) { return true }
+                return aiExpanded.contains { haystack.contains($0) }
+            }
+        }
+        switch sort {
+        case .newest: base.sort { $0.discoveredAt > $1.discoveredAt }
+        case .oldest: base.sort { $0.discoveredAt < $1.discoveredAt }
+        case .shuffled: base.shuffle()
+        }
+        return Array(base.prefix(renderLimit))
+    }
+
+    func expandSearch() async {
+        guard useAI, searchText.count > 2 else {
+            aiExpanded = []
+            return
+        }
+        aiExpanded = await AIClassifier.expandQuery(searchText)
+    }
+
+    func prepareAI(modelPath: String?) async {
+        guard let modelPath, useAI else { return }
+        try? await AIEngine.shared.load(path: modelPath)
+    }
+
+    func completeOnboarding() {
+        hasOnboarded = true
+        persist()
     }
 
     var favoriteItems: [GifItem] {
@@ -44,6 +87,8 @@ final class AppStore: ObservableObject {
         }
         var source = Source(host: host)
         source.crawlDepth = globalDepth
+        source.wholeSite = wholeSite
+        source.pageBudget = pageBudget
         sources.insert(source, at: 0)
         persist()
         await crawl(source.id)
@@ -70,21 +115,39 @@ final class AppStore: ObservableObject {
 
     func crawl(_ id: UUID) async {
         guard let i = sources.firstIndex(where: { $0.id == id }) else { return }
+        crawlTask?.cancel()
         isCrawling = true
+        pagesVisited = 0
         sources[i].status = "starting"
         defer { isCrawling = false }
 
         let source = sources[i]
-        let found = await engine.crawl(source: source, maxPages: maxPages) { [weak self] message in
-            await MainActor.run { self?.setStatus(id, message) }
+        let budget = source.pageBudget ?? pageBudget
+        let found = await engine.crawl(source: source, budget: budget, useAI: useAI && aiReady) { [weak self] message in
+            await MainActor.run {
+                self?.setStatus(id, message)
+                self?.pagesVisited += 1
+            }
         }
+
         guard let current = sources.firstIndex(where: { $0.id == id }) else { return }
         let existing = Set(items.filter { $0.sourceID == id }.map(\.urlHash))
         let fresh = found.filter { !existing.contains($0.urlHash) }
         items.append(contentsOf: fresh)
         sources[current].itemCount += fresh.count
         sources[current].lastCrawledAt = .now
-        sources[current].status = fresh.isEmpty ? "0 found — try a gallery url" : "\(fresh.count) new"
+        sources[current].status = fresh.isEmpty ? "0 kept — try a gallery url" : "\(fresh.count) new"
+        persist()
+    }
+
+    func stopCrawl() {
+        crawlTask?.cancel()
+        isCrawling = false
+    }
+
+    func setWholeSite(_ on: Bool, for id: UUID) {
+        guard let i = sources.firstIndex(where: { $0.id == id }) else { return }
+        sources[i].wholeSite = on
         persist()
     }
 
@@ -127,7 +190,7 @@ final class AppStore: ObservableObject {
 
     func persist() {
         pendingSave?.cancel()
-        let snapshot = Snapshot(sources: sources, items: items)
+        let snapshot = Snapshot(sources: sources, items: items, hasOnboarded: hasOnboarded)
         let url = fileURL
         pendingSave = Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
@@ -140,6 +203,7 @@ final class AppStore: ObservableObject {
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
         sources = snapshot.sources
         items = snapshot.items
+        hasOnboarded = snapshot.hasOnboarded
     }
 
     func wipe() {

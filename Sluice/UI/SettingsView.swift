@@ -3,15 +3,45 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var confirming = false
+    @StateObject private var models = ModelStore()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 section("crawl") {
-                    stepper("pages per run", value: $store.maxPages, range: 1...30)
-                    stepper("default depth", value: $store.globalDepth, range: 1...3)
-                    Text("depth 2 follows links one level deeper. slower, more results.")
+                    stepper("page budget", value: $store.pageBudget, range: 20...600)
+                    Toggle(isOn: $store.wholeSite) {
+                        Text("crawl whole sites").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                    }
+                    .tint(Theme.accent)
+                    Text("whole-site crawls read the sitemap and follow internal links up to 5 levels, within the page budget. robots.txt is respected.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                    if store.pagesVisited > 0 {
+                        Text("pages this run: \(store.pagesVisited)")
+                            .font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                    }
+                }
+                section("intelligence") {
+                    Toggle(isOn: $store.useAI) {
+                        Text("ai filtering").font(Theme.mono(11)).foregroundStyle(Theme.fg)
+                    }
+                    .tint(Theme.accent)
+
+                    Text("an on-device model labels ambiguous items and expands searches. it never sees a network. heuristic filtering still runs underneath.")
+                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
+
+                    ForEach(AIModel.catalog) { model in
+                        modelRow(model)
+                    }
+
+                    if let error = models.error {
+                        Text(error).font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                    }
+
+                    if store.useAI, models.installed == nil {
+                        Text("no model installed — download one to enable ai").font(Theme.mono(9))
+                            .foregroundStyle(Theme.accent)
+                    }
                 }
                 section("storage") {
                     Button { Task { await ImageLoader.shared.clearDisk() } } label: {
@@ -38,6 +68,41 @@ struct SettingsView: View {
         }
     }
 
+    private func modelRow(_ model: AIModel) -> some View {
+        let isInstalled = models.installed == model.id
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(model.name).font(Theme.mono(11))
+                        .foregroundStyle(isInstalled ? Theme.accent : Theme.fg)
+                    Text("\(model.detail) · \(model.sizeLabel)").font(Theme.mono(9))
+                        .foregroundStyle(Theme.faint)
+                }
+                Spacer()
+                if isInstalled {
+                    Button { models.remove(model) } label: {
+                        Text("remove").font(Theme.mono(9)).foregroundStyle(Theme.faint)
+                    }
+                } else if models.downloading {
+                    Text("\(Int(models.progress * 100))%").font(Theme.mono(9)).foregroundStyle(Theme.accent)
+                } else {
+                    Button { models.download(model) } label: {
+                        Text("get").font(Theme.mono(9, .medium)).foregroundStyle(Theme.bg)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Theme.accent).clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+                }
+            }
+            if models.downloading, !isInstalled {
+                GeometryReader { geo in
+                    Rectangle().fill(Theme.accent)
+                        .frame(width: geo.size.width * models.progress, height: 2)
+                }
+                .frame(height: 2)
+            }
+        }
+    }
+
     private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
         HStack {
             Text(title).font(Theme.mono(11)).foregroundStyle(Theme.fg)
@@ -58,6 +123,11 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).monoLabel(9)
             content()
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
         }
     }
 }
