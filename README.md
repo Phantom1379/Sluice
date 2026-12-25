@@ -22,7 +22,7 @@ The iOS app builds as an unsigned IPA on GitHub Actions. Download the rolling `l
 
 Builds run on GitHub's macOS runners; expect queue delays at busy times.
 
-Build retriggers: 25 Dec 2026 05:12 UTC, after run 15 (the AIEngine v1.2.0 signature fix) was cancelled by the runner 15 minutes in with no steps executed (attempt 4).
+Build retriggers: 25 Dec 2026 09:32 UTC, after run 16 (attempt 4) was killed by runner capacity 15 minutes in; all code fixes were already in place (llama.cpp pinned to v1.2.0, AIEngine signature fix, build script, ad filter).
 
 ## License
 
