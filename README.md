@@ -37,4 +37,4 @@ Media stays the copyright of its creators.
 
 Builds run on GitHub's macOS runners; expect queue delays at busy times.
 
-Build retriggers: 25 Dec 2026 03:18 UTC, after runner-capacity loss on run 8 (attempt 2).
+Build retriggers: 25 Dec 2026 03:54 UTC, after runner-capacity loss on runs 8 and 9 (attempt 3).
