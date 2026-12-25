@@ -96,7 +96,7 @@ struct FeedView: View {
             .padding(.horizontal, metrics.contentInset)
             .padding(.top, 8)
 
-            if metrics.band == .outer { filterChips }
+            if !metrics.showsSidebar { filterChips }
         }
         .padding(.bottom, 6)
         .overlay(alignment: .bottom) {

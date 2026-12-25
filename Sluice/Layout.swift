@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum DeviceBand: Equatable {
-    case outer, inner, wide
+    case outer, half, inner, wide
 
     static func band(for width: CGFloat) -> DeviceBand {
         if width >= 760 { return .wide }
         if width >= 520 { return .inner }
+        if width >= 430 { return .half }
         return .outer
     }
 }
@@ -24,6 +25,9 @@ struct LayoutMetrics: Equatable {
         case .outer:
             columns = 2; gutter = 3; showsSidebar = false
             detailIsPanel = false; contentInset = 3
+        case .half:
+            columns = 3; gutter = 4; showsSidebar = false
+            detailIsPanel = false; contentInset = 5
         case .inner:
             columns = 3; gutter = 5; showsSidebar = true
             detailIsPanel = true; contentInset = 5
