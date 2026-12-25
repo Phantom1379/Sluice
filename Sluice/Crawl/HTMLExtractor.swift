@@ -99,3 +99,27 @@ struct HTMLExtractor {
         return ns.substring(with: match.range(at: 1))
     }
 
+    private func resolve(_ raw: String, _ pageURL: URL) -> URL? {
+        let cleaned = raw.replacingOccurrences(of: "&amp;", with: "&")
+        guard var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
+        guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        comps.fragment = nil
+        comps.queryItems = comps.queryItems?.filter { !$0.name.hasPrefix("utm_") }
+        url = comps.url ?? url
+        return isCandidate(url) ? url : nil
+    }
+
+    private func isCandidate(_ url: URL) -> Bool {
+        guard url.scheme == "https" || url.scheme == "http" else { return false }
+        if AdFilter.isAdURL(url) { return false }
+        let ext = url.pathExtension.lowercased()
+        let path = url.path.lowercased()
+        if Self.textExtensions.contains(ext) { return false }
+        if Self.mediaExtensions.contains(ext) {
+            return !Self.chromeFragments.contains { path.contains($0) }
+        }
+        guard let host = url.host?.lowercased(),
+              Self.knownHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return false }
+        return !Self.chromeFragments.contains { path.contains($0) }
+    }
+}
