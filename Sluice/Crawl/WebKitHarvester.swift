@@ -25,7 +25,13 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
         try? await Task.sleep(for: .seconds(settle))
 
         let html = (try? await view.evaluateJavaScript("document.documentElement.outerHTML")) as? String ?? ""
-        let extra = networkURLs.map(\.absoluteString).joined(separator: "\n")
+        var extra = networkURLs.map(\.absoluteString).joined(separator: "\n")
+        if let entriesJSON = try? await view.evaluateJavaScript(
+            "JSON.stringify(performance.getEntriesByType('resource').map(function(e){return e.name}))") as? String,
+           let data = entriesJSON.data(using: .utf8),
+           let names = try? JSONSerialization.jsonObject(with: data) as? [String] {
+            extra += "\n" + names.joined(separator: "\n")
+        }
         networkURLs = []
         view.stopLoading()
         view.navigationDelegate = nil

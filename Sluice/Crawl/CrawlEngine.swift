@@ -15,13 +15,13 @@ actor CrawlEngine {
 
         let wholeSite = source.wholeSite ?? true
         let cap = min(max(budget, 5), 600)
-        let rules = await discovery.robots(host: source.host)
 
         var frontier: [(url: URL, score: Int, depth: Int)] = [(start, 100, 0)]
         if wholeSite {
             await onEvent("reading sitemap")
-            let seeds = await discovery.sitemapPages(rules: rules, host: source.host, limit: cap)
-            for url in seeds where rules.allows(url) {
+            let rules = await discovery.robots(host: source.host)
+            let seeds = await discovery.sitemapPages(rules: rules, host: source.host, limit: min(cap, 200))
+            for url in seeds {
                 frontier.append((url, discovery.score(url), 1))
             }
             await onEvent("\(seeds.count) pages mapped")
@@ -32,6 +32,7 @@ actor CrawlEngine {
         var pageCount: [String: Int] = [:]
         var items: [String: GifItem] = [:]
         var pages = 0
+        var seenMotion = false
 
         while !frontier.isEmpty, pages < cap {
             if Task.isCancelled { break }
@@ -39,20 +40,24 @@ actor CrawlEngine {
             frontier.sort { $0.score > $1.score }
             let node = frontier.removeFirst()
             guard visited.insert(URLNormalizer.canonical(node.url)).inserted else { continue }
-            guard rules.allows(node.url) else { continue }
 
             pages += 1
-            await onEvent("page \(pages)/\(cap) · \(results.count) found")
+            await onEvent("page \(pages)/\(cap) · \(items.count) found")
             try? await Task.sleep(for: .milliseconds(700))
 
             guard let raw = await fetch(node.url) else { continue }
-            let html = AdFilter.stripNoise(raw)
+            let stripped = AdFilter.stripNoise(raw)
 
-            var found = extractor.candidates(in: html, pageURL: node.url)
-            if found.count < 3, !Task.isCancelled {
+            var found = extractor.candidates(in: raw, pageURL: node.url)
+            if found.count < 3 || (!seenMotion && pages <= 5), !Task.isCancelled {
                 await onEvent("rendering page \(pages)")
-                let rendered = AdFilter.stripNoise(await WebKitHarvester.shared.harvest(node.url))
-                found = extractor.candidates(in: rendered, pageURL: node.url)
+                let rendered = await WebKitHarvester.shared.harvest(node.url)
+                found += extractor.candidates(in: rendered, pageURL: node.url)
+            }
+            var seenURL = Set<String>()
+            found = found.filter { seenURL.insert(URLNormalizer.canonical($0.url)).inserted }
+            if found.contains(where: { HTMLExtractor.motionExtensions.contains($0.url.pathExtension.lowercased()) }) {
+                seenMotion = true
             }
 
             for candidate in found.prefix(140) {
@@ -76,17 +81,17 @@ actor CrawlEngine {
                 }
             }
 
-            let followable = wholeSite && node.depth < 5
-            if followable {
-                for link in links.internalLinks(in: html, pageURL: node.url, host: source.host)
+            if wholeSite, node.depth < 5 {
+                for link in links.internalLinks(in: stripped, pageURL: node.url, host: source.host)
                 where !visited.contains(URLNormalizer.canonical(link)) {
                     guard frontier.count < cap * 3 else { break }
                     frontier.append((link, discovery.score(link), node.depth + 1))
                 }
-            } else if node.depth == 0 {
-                let next = extractor.pagination(in: html, pageURL: node.url,
-                                                pattern: source.paginationPattern, limit: 4)
-                frontier.append(contentsOf: next.map { ($0, 50, node.depth + 1) })
+            }
+            if node.depth == 0 {
+                let next = extractor.pagination(in: stripped, pageURL: node.url,
+                                                pattern: source.paginationPattern, limit: 30)
+                frontier.append(contentsOf: next.map { ($0, 50, 1) })
             }
         }
 
