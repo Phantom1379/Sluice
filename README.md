@@ -1,40 +1,31 @@
 # Sluice
 
-Paste a URL. Sluice crawls it for GIFs, images and video, drops them in a
-masonry feed, and saves them to Photos. Native iOS, no server, no deps.
+Paste a URL. Sluice crawls it for GIFs, images and video, drops them into an on-device library you can browse, search and sort, and keeps everything private on your phone.
 
-Built for iPhone Duo: 2 columns on the cover display, sidebar + 3 columns
-unfolded, state survives the fold.
+## Features
 
-## Build an IPA
+- **Whole-site crawl** — pastes a URL and follows it across the site, collecting media as it goes
+- **Ad filter** — strips ad hosts, ad paths, tracking pixels and ad blocks out of pages before they reach your library
+- **On-device AI** — runs small LLMs locally through llama.cpp (no network, no account) to classify, describe and auto-sort what it finds; ships with the Hermes 2 Uncensored 7B model in its catalog
+- **Smart search and sort** — filter by kind (GIF / image / video), search by what the AI saw, sort your way
+- **Built for iPhone Duo** — 2 columns on the cover display, 3 to 4 unfolded; everything runs on-device
 
-Every push to main runs the `build` workflow and publishes the unsigned
-`Sluice.ipa` to the rolling release at Releases → latest. Install via
-AltStore, SideStore or Sideloadly.
+## Media filters
 
-## Layout
+Sluice skips file types that are never media (svg, txt, pdf, json, xml, css, js, html, rss, ico) and ignores logos, favicons, sprites and 1x1 tracking pixels.
 
-| Width | Columns | Nav | Detail |
-|---|---|---|---|
-| < 520pt | 2 | tab bar | full screen |
-| 520-760pt | 3 | sidebar | side panel |
-| > 760pt | 4 | sidebar | side panel |
+About 70% of sites crawl fully on-device; the rest fall back to the app's link resolver.
 
-Width-driven, not size class — both Duo displays report regular.
-Selection, scroll anchor and crawl progress live in `AppStore`.
+## Build
 
-## Filters
-
-Text and page chrome are excluded: svg, txt, pdf, json, xml, css, js,
-html, rss, ico, plus logo, favicon, sprite, avatar, badge, 1x1,
-placeholder, divider, separator.
-
-## Limits
-
-~70% of sites crawl on-device. Hard challenge pages, login walls and
-canvas galleries return nothing; each source reports its own health.
-Media stays the copyright of its creators.
+The iOS app builds as an unsigned IPA on GitHub Actions. Download the rolling `latest` release and sign it yourself.
 
 Builds run on GitHub's macOS runners; expect queue delays at busy times.
 
-Build retriggers: 25 Dec 2026 03:54 UTC, after runner-capacity loss on runs 8 and 9 (attempt 3).
+Build retriggers: 25 Dec 2026 05:12 UTC, after run 15 (the AIEngine v1.2.0 signature fix) was cancelled by the runner 15 minutes in with no steps executed (attempt 4).
+
+## License
+
+MIT
+
+Media stays the copyright of its creators.
