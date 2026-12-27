@@ -3,6 +3,10 @@ options:
   bundleIdPrefix: com.sluice
   deploymentTarget:
     iOS: "17.0"
+packages:
+  VLCKit:
+    url: https://github.com/videolan/vlckit
+    branch: master
 targets:
   Sluice:
     type: application
@@ -13,6 +17,9 @@ targets:
           - README.md
       - path: Sluice/Assets.xcassets
     scheme: {}
+    dependencies:
+      - package: VLCKit
+        product: VLCKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sluice.app
