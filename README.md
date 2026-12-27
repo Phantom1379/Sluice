@@ -1,18 +1,25 @@
 # Sluice
 
-Paste any site or gallery URL. Sluice crawls it for GIFs, images, and video, streams them live into an on-device library you can browse, search, sort, and download, and keeps everything private on your phone.
+A native iOS media browser. Add a site or gallery URL, discover images, GIFs and videos, then browse and save them locally.
 
-## Features (v2.1 · iPhone Duo Edition)
+## Interface
 
-- **iPhone Duo native layout** — `UIRequiresFullScreen: false` with tuned breakpoints for the 5.4" outer screen (`466×678 pt`), Split View, and 7.6" inner portrait/landscape screens, preserving your selected item and scroll position across fold/unfold.
-- **Preserved gallery URLs & live crawling** — Paste a root domain or a specific gallery/tag URL; results stream into the masonry grid in real time with working Stop, configurable depth (`1–5`), `srcset`/CSS extraction, 6× concurrent validation, and automatic 18+ age-gate dismissal.
-- **CDN-aware playback & downloads** — Sends the originating page `Referer` for thumbnails, looping MP4 playback, and streaming disk downloads. Save directly to Apple Photos, batch-save Favorites, or export the raw file to Files/AirDrop.
-- **Uncensored local AI** — Optional on-device abliterated Qwen 2.5 GGUF models (`0.5B`, `1.5B`, `7B`) via `llama.cpp` label ambiguous items and expand searches without censoring lawful adult/NSFW content.
-- **Built-in privacy** — App Switcher privacy screen hides your feed when backgrounded, and Export to Files lets you keep downloads out of your main Photos library.
+- **Feed** — a clean, social-style, vertically scrolling media stream.
+- **Grid** — a compact masonry gallery with no captions on the thumbnails.
+- **Single** — one media item per swipe, using page-style scrolling.
+- **Viewer** — close, previous/next, save to Photos, export/share, copy URL and favourite controls. Video playback and mute controls are included.
+
+The selected browsing mode is remembered on the device. Layout responds to the available window size: compact outer-screen and inner-portrait layouts use the full width; wide landscape layouts can show a source sidebar and detail panel.
+
+## Media discovery
+
+Discovery uses HTML and WebKit extraction plus HTTP MIME validation. It does not use an AI classifier, semantic search expansion, or local model. Media URLs are not rejected because of an unfamiliar CDN, a path containing words such as ad, a small declared size, or repeated appearances across pages. Duplicate URLs are collapsed; only requests to a narrow set of known advertising-network hosts are excluded.
 
 ## Build
 
-Generate the Xcode project with `xcodegen generate` or push to GitHub Actions (`.github/workflows/build.yml`) to build the unsigned IPA.
+Generate the Xcode project with xcodegen generate. GitHub Actions builds an unsigned iOS IPA from the codex/sluice-clean-rebuild-duo branch and main.
+
+The IPA is unsigned and must be signed with an Apple development/distribution certificate and provisioning profile before installation on a device.
 
 ## License
 
