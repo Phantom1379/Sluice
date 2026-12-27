@@ -20,17 +20,17 @@ struct MediaExtractor {
 
     func extract(from html: String, pageURL: URL) -> [MediaCandidate] {
         var results: [String: MediaCandidate] = [:]
-        let tagPattern = #"<(?:img|video|source|a|meta|image|picture|object|embed)[^>]*>"#
+        let tagPattern = #"<(?:img|video|source|a|meta|image|picture|object|embed)\b[^>]*>"#
         guard let tagRegex = try? NSRegularExpression(pattern: tagPattern, options: [.caseInsensitive]) else { return [] }
         let ns = html as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
 
         for match in tagRegex.matches(in: html, range: fullRange) {
             let tag = ns.substring(with: match.range)
-            let title = capture(#"(?:alt|title|aria-label)s*=s*["']([^"']{1,240})["']"#, in: tag) ?? pageURL.host ?? "Media"
+            let title = capture(#"(?:alt|title|aria-label)\s*=\s*["']([^"']{1,240})["']"#, in: tag) ?? pageURL.host ?? "Media"
             for name in attributeNames {
                 let escaped = NSRegularExpression.escapedPattern(for: name)
-                let pattern = "\\b" + escaped + #"s*=s*["']([^"']{4,5000})["']"#
+                let pattern = "\\b" + escaped + #"\s*=\s*["']([^"']{4,5000})["']"#
                 guard let value = capture(pattern, in: tag) else { continue }
                 let values = name.contains("srcset")
                     ? value.split(separator: ",").compactMap { $0.split(whereSeparator: \.isWhitespace).first.map(String.init) }
