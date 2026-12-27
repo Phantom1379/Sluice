@@ -20,7 +20,7 @@ struct SluiceRootView: View {
     @State private var showAdultConsent = false
     @State private var showAdd = false
     @State private var isGrid = false
-        @State private var viewportWidth: CGFloat = 390
+    @State private var viewportWidth: CGFloat = 390
     @State private var backupDocument = SluiceBackupDocument()
     @State private var showBackupExporter = false
     @State private var showBackupImporter = false
@@ -71,8 +71,16 @@ struct SluiceRootView: View {
                 }
             }
             .background(SluiceStyle.background.ignoresSafeArea())
-            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid }
-            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue }
+            .onAppear {
+                viewportWidth = fold.map { geometry.size.width - $0.maxX } ?? geometry.size.width
+                isGrid = defaultGrid
+            }
+            .onChange(of: geometry.size.width) { _, newValue in
+                viewportWidth = fold.map { newValue - $0.maxX } ?? newValue
+            }
+            .onChange(of: fold) { _, newFold in
+                viewportWidth = newFold.map { geometry.size.width - $0.maxX } ?? geometry.size.width
+            }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
                 MediaDetailView(asset: asset).environmentObject(store)
