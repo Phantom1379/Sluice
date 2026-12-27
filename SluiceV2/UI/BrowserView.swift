@@ -104,9 +104,9 @@ private final class SluiceBrowserController: ObservableObject {
                 window.__sluiceObserver = observer;
               }
               const oldY = window.scrollY;
-              const maxY = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
-              const steps = 8;
+              const steps = 12;
               for (let i=0; i<=steps; i++) {
+                const maxY = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
                 window.scrollTo(0, Math.round(maxY * i / steps));
                 await new Promise(resolve => setTimeout(resolve, 350));
                 collect();
