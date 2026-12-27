@@ -24,6 +24,7 @@ struct SluiceRootView: View {
     @State private var backupDocument = SluiceBackupDocument()
     @State private var showBackupExporter = false
     @State private var showBackupImporter = false
+    @State private var showAutomaticBackupFolderPicker = false
     @State private var backupMessage = ""
     @AppStorage("sluice.defaultGrid") private var defaultGrid = false
     @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
@@ -116,6 +117,16 @@ struct SluiceRootView: View {
                 backupMessage = store.status
             } catch {
                 backupMessage = "Restore failed: \(error.localizedDescription)"
+            }
+        }
+        .fileImporter(isPresented: $showAutomaticBackupFolderPicker, allowedContentTypes: [.folder],
+                      allowsMultipleSelection: true) { result in
+            do {
+                let folders = try result.get()
+                try store.setAutomaticBackupFolders(folders)
+                backupMessage = store.status
+            } catch {
+                backupMessage = "Could not enable automatic backup: \(error.localizedDescription)"
             }
         }
     }
@@ -514,22 +525,46 @@ struct SluiceRootView: View {
                         Text("\(store.sources.count) sites · \(store.assets.count) items")
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(SluiceStyle.accent)
                     }
-                    Text("Export a portable JSON backup to Files, iCloud Drive or another provider. Restore it on this device or another Sluice installation.")
+                    Text("Automatic backups update whenever your library changes. Choose one or more folders in Files, including iCloud Drive, Google Drive or OneDrive. Sluice checks those folders for recovery when local library files are missing.")
                         .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                    HStack {
+                        Label("Automatic cloud destinations", systemImage: "cloud")
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text(store.automaticBackupFolderCount == 0 ? "Not configured" : "\(store.automaticBackupFolderCount) folder(s)")
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(SluiceStyle.accent)
+                    }
+                    Button { showAutomaticBackupFolderPicker = true } label: {
+                        Label("Choose cloud backup folders", systemImage: "folder.badge.plus")
+                            .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
+                            .background(SluiceStyle.accent, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(.black)
+                    }
                     HStack(spacing: 9) {
+                        Button {
+                            do {
+                                try store.restoreLatestAutomaticBackup()
+                                backupMessage = store.status
+                            } catch {
+                                backupMessage = "Cloud restore failed: \(error.localizedDescription)"
+                            }
+                        } label: {
+                            Label("Restore latest", systemImage: "arrow.clockwise")
+                                .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
+                                .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(SluiceStyle.accent)
+                        }
                         Button {
                             backupDocument = SluiceBackupDocument(data: store.backupData() ?? Data())
                             showBackupExporter = true
                         } label: {
-                            Label("Back up", systemImage: "arrow.up.doc")
-                                .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
-                                .background(SluiceStyle.accent, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(.black)
-                        }
-                        Button { showBackupImporter = true } label: {
-                            Label("Restore", systemImage: "arrow.down.doc")
+                            Label("Export file", systemImage: "arrow.up.doc")
                                 .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
                                 .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(SluiceStyle.accent)
                         }
+                    }
+                    Button { showBackupImporter = true } label: {
+                        Label("Restore from a backup file", systemImage: "doc.badge.arrow.down")
+                            .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
+                            .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(SluiceStyle.accent)
                     }
                     if !backupMessage.isEmpty {
                         Text(backupMessage).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
