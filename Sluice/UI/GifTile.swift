@@ -17,7 +17,16 @@ struct GifTile: View {
         return Double(seed % 10) * 0.012
     }
 
+    @ViewBuilder
     var body: some View {
+        if presentation == .grid {
+            tileContent.aspectRatio(CGFloat(item.aspect), contentMode: .fit)
+        } else {
+            tileContent
+        }
+    }
+
+    private var tileContent: some View {
         GeometryReader { geometry in
             ZStack {
                 Theme.bgElevated
@@ -94,15 +103,6 @@ struct GifTile: View {
             .onAppear {
                 withAnimation(.easeOut(duration: 0.22).delay(stagger)) { appeared = true }
             }
-        }
-        .aspectRatio(tileAspect, contentMode: .fit)
-    }
-
-    private var tileAspect: CGFloat {
-        switch presentation {
-        case .grid: CGFloat(item.aspect)
-        case .feed: 0.92
-        case .single: 0.62
         }
     }
 
