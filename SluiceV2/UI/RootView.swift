@@ -17,6 +17,10 @@ struct SluiceRootView: View {
     @State private var showAdultConsent = false
     @State private var showAdd = false
     @State private var isGrid = false
+    @State private var viewportWidth: CGFloat = 390
+    @AppStorage("sluice.defaultGrid") private var defaultGrid = false
+    @AppStorage("sluice.showSourceStories") private var showSourceStories = true
+    @AppStorage("sluice.compactFeed") private var compactFeed = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -35,6 +39,8 @@ struct SluiceRootView: View {
                 }
             }
             .background(SluiceStyle.background.ignoresSafeArea())
+            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid }
+            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue }
             .sheet(item: $store.selectedAsset) { asset in
                 MediaDetailView(asset: asset).environmentObject(store)
             }
@@ -55,41 +61,44 @@ struct SluiceRootView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(SluiceStyle.accent)
-                        .frame(width: 30, height: 30)
-                    Image(systemName: "drop.fill").font(.system(size: 14, weight: .black))
-                        .foregroundStyle(.black)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10).fill(SluiceStyle.accent)
+                            .frame(width: 30, height: 30)
+                        Image(systemName: "drop.fill").font(.system(size: 14, weight: .black))
+                            .foregroundStyle(.black)
+                    }
+                    Text("sluice").font(.system(size: 25, weight: .heavy, design: .rounded))
+                        .tracking(-1.2)
                 }
-                Text("sluice").font(.system(size: 25, weight: .heavy, design: .rounded))
-                    .tracking(-1.2)
-            }
-            Spacer()
-            Button { showAdd = true } label: {
-                Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            Button { tab = 1 } label: {
-                Image(systemName: "heart").font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            if store.isCrawling {
-                Button { store.stop() } label: {
-                    Image(systemName: "stop.circle.fill").font(.system(size: 22))
-                        .foregroundStyle(.orange)
+                Spacer()
+                Button { showAdd = true } label: {
+                    Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
+                        .foregroundStyle(.white)
+                }
+                Button { tab = 1 } label: {
+                    Image(systemName: "heart").font(.system(size: 22, weight: .regular))
+                        .foregroundStyle(.white)
+                }
+                if store.isCrawling {
+                    Button { store.stop() } label: {
+                        Image(systemName: "stop.circle.fill").font(.system(size: 22))
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
+            // Keep this switch visible on both the outer and inner displays.
+            spacePicker
         }
-        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 13)
+        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 11)
         .background(SluiceStyle.background)
         .overlay(alignment: .bottom) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            spacePicker.padding(.bottom, 12)
             ForEach(0..<4) { index in navButton(index, compact: false) }
             Spacer()
             if store.isCrawling { ProgressView().tint(SluiceStyle.accent) }
@@ -110,7 +119,7 @@ struct SluiceRootView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
                         if tab == 0 {
-                            if !store.sources.isEmpty { sourceStrip }
+                            if showSourceStories && !store.sources.isEmpty { sourceStrip }
                             feedToolbar
                         } else {
                             savedHeading
@@ -218,7 +227,7 @@ struct SluiceRootView: View {
     private var mediaFeed: some View {
         LazyVStack(spacing: 18) {
             ForEach(displayedAssets) { asset in
-                MediaFeedPost(asset: asset)
+                MediaFeedPost(asset: asset, maxMediaHeight: feedMediaHeight)
             }
         }
         .padding(.horizontal, 12)
@@ -229,7 +238,7 @@ struct SluiceRootView: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3)], spacing: 3) {
             ForEach(displayedAssets) { asset in
                 Button { store.selectedAsset = asset } label: {
-                    MediaGridCell(asset: asset)
+                    MediaGridCell(asset: asset, height: gridCellHeight)
                 }.buttonStyle(.plain)
             }
         }
