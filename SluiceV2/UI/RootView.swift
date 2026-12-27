@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import Photos
+import UniformTypeIdentifiers
 
 private enum SluiceStyle {
     static let background = Color(red: 0.035, green: 0.04, blue: 0.05)
@@ -18,12 +19,15 @@ struct SluiceRootView: View {
     @State private var showAdd = false
     @State private var isGrid = false
     @State private var usesControlRail = false
+    @State private var viewportWidth: CGFloat = 390
+    @State private var backupDocument = SluiceBackupDocument()
+    @State private var showBackupExporter = false
+    @State private var showBackupImporter = false
+    @State private var backupMessage = ""
     @AppStorage("sluice.defaultGrid") private var defaultGrid = false
     @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
-    @State private var viewportWidth: CGFloat = 390
-    @AppStorage("sluice.defaultGrid") private var defaultGrid = false
-    @AppStorage("sluice.showSourceStories") private var showSourceStories = true
     @AppStorage("sluice.compactFeed") private var compactFeed = false
+    @AppStorage("sluice.appearance") private var appearance = "dark"
 
     var body: some View {
         GeometryReader { geometry in
@@ -74,12 +78,32 @@ struct SluiceRootView: View {
                 Text("The 18+ library may contain explicit material. Continue only if you are at least 18.")
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
+        .fileExporter(isPresented: $showBackupExporter, document: backupDocument,
+                      contentType: .json, defaultFilename: "Sluice-Library-Backup") { result in
+            switch result {
+            case .success: backupMessage = "Backup exported successfully."
+            case .failure(let error): backupMessage = "Backup export failed: \(error.localizedDescription)"
+            }
+        }
+        .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.json],
+                      allowsMultipleSelection: false) { result in
+            do {
+                let url = try result.get().first!
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                try store.restore(from: Data(contentsOf: url))
+                backupMessage = store.status
+            } catch {
+                backupMessage = "Restore failed: \(error.localizedDescription)"
+            }
+        }
         .onAppear {
             isGrid = defaultGrid
             usesControlRail = geometry.size.width >= 350 && geometry.size.width < 760
         }
         .onChange(of: geometry.size.width) { _, width in
+            viewportWidth = width
             usesControlRail = width >= 350 && width < 760
         }
     }
@@ -191,7 +215,7 @@ struct SluiceRootView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
                         if tab == 0 {
-                            if showSourceStories && !store.sources.isEmpty { sourceStrip }
+                            if showWebsiteShortcuts && !store.sources.isEmpty { sourceStrip }
                             feedToolbar
                         } else {
                             savedHeading
@@ -415,6 +439,24 @@ struct SluiceRootView: View {
                         }
                     }
                     .tint(SluiceStyle.accent)
+                    Divider().overlay(SluiceStyle.line)
+                    Toggle(isOn: $compactFeed) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Compact feed").font(.system(size: 13, weight: .semibold))
+                            Text("Reduce the vertical size of feed media.")
+                                .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                        }
+                    }
+                    .tint(SluiceStyle.accent)
+                    Divider().overlay(SluiceStyle.line)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Appearance").font(.system(size: 13, weight: .semibold))
+                        Picker("Appearance", selection: $appearance) {
+                            Text("System").tag("system")
+                            Text("Light").tag("light")
+                            Text("Dark").tag("dark")
+                        }.pickerStyle(.segmented)
+                    }
                 }
                 .padding(15)
                 .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
@@ -438,16 +480,35 @@ struct SluiceRootView: View {
                 .padding(15)
                 .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("LIBRARY").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("LIBRARY & BACKUP").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
                     HStack {
-                        Label("On-device storage", systemImage: "internaldrive")
+                        Label("On-device library", systemImage: "internaldrive")
                             .font(.system(size: 13, weight: .semibold))
                         Spacer()
-                        Text("Active").font(.system(size: 11, weight: .medium)).foregroundStyle(SluiceStyle.accent)
+                        Text("\(store.sources.count) sites · \(store.assets.count) items")
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(SluiceStyle.accent)
                     }
-                    Text("Your sources, discoveries and favourites are saved locally on this device. Cloud backup and multi-drive restore are not available in this build.")
+                    Text("Export a portable JSON backup to Files, iCloud Drive or another provider. Restore it on this device or another Sluice installation.")
                         .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                    HStack(spacing: 9) {
+                        Button {
+                            backupDocument = SluiceBackupDocument(data: store.backupData() ?? Data())
+                            showBackupExporter = true
+                        } label: {
+                            Label("Back up", systemImage: "arrow.up.doc")
+                                .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
+                                .background(SluiceStyle.accent, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(.black)
+                        }
+                        Button { showBackupImporter = true } label: {
+                            Label("Restore", systemImage: "arrow.down.doc")
+                                .font(.system(size: 12, weight: .bold)).frame(maxWidth: .infinity).padding(12)
+                                .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11)).foregroundStyle(SluiceStyle.accent)
+                        }
+                    }
+                    if !backupMessage.isEmpty {
+                        Text(backupMessage).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                    }
                 }
                 .padding(15)
                 .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
