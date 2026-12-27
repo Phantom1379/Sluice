@@ -73,8 +73,6 @@ struct HTMLExtractor {
             let title = firstCapture(Self.titlePattern, in: block)
             let w = firstCapture(Self.widthPattern, in: block).flatMap(Int.init)
             let h = firstCapture(Self.heightPattern, in: block).flatMap(Int.init)
-            // Skip obvious tiny icons declared in HTML
-            if let w, let h, (w < 80 || h < 80) { continue }
             byURL[url] = candidate(url: url, title: title, width: w, height: h)
         }
 
@@ -210,13 +208,8 @@ struct HTMLExtractor {
         guard url.scheme == "https" || url.scheme == "http" else { return false }
         if AdFilter.isAdURL(url) { return false }
         let ext = url.pathExtension.lowercased()
-        let path = url.path.lowercased()
         if Self.textExtensions.contains(ext) { return false }
-        if Self.mediaExtensions.contains(ext) {
-            return !Self.chromeFragments.contains { path.contains($0) }
-        }
-        guard let host = url.host?.lowercased(),
-              Self.knownHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return false }
-        return !Self.chromeFragments.contains { path.contains($0) }
+        // Accept extensionless media/CDN URLs too; the MIME validator decides actual type.
+        return true
     }
 }
