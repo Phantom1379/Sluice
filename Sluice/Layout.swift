@@ -44,9 +44,11 @@ struct LayoutMetrics: Equatable {
             detailIsPanel = false; contentInset = 8
             sidebarWidth = 0; detailWidth = 0
         case .innerLandscape:
-            columns = 3; gutter = 6; showsSidebar = true
-            detailIsPanel = true; contentInset = 8
-            sidebarWidth = 205; detailWidth = 315
+            // Keep the unfolded Duo canvas dedicated to browsing. Reserve the
+            // sidebar/detail split for genuinely wide iPad and desktop windows.
+            columns = 3; gutter = 7; showsSidebar = false
+            detailIsPanel = false; contentInset = 10
+            sidebarWidth = 0; detailWidth = 0
         case .wide:
             columns = 4; gutter = 8; showsSidebar = true
             detailIsPanel = true; contentInset = 10
