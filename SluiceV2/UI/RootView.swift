@@ -82,12 +82,6 @@ struct SluiceRootView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         controlRail.frame(width: 64)
                     }
-                } else if innerPortrait {
-                    VStack(spacing: 0) {
-                        header
-                        mainContent
-                        bottomBar
-                    }
                 } else {
                     header
                     HStack(spacing: 0) {
