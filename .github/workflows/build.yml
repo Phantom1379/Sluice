@@ -8,12 +8,12 @@ permissions:
   contents: write
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27.1'
       - name: Generate app icon
         run: |
           python3 -m pip install --user --quiet pillow || python3 -m pip install --user --quiet --break-system-packages pillow
