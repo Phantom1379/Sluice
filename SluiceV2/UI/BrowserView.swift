@@ -133,7 +133,7 @@ struct SluiceBrowserView: View {
     @EnvironmentObject private var store: SluiceStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser = SluiceBrowserController()
-    @State private var address = "https://"
+    @State private var address = "https://fedinsfw.app/c/sissycaptions"
 
     var body: some View {
         NavigationStack {
@@ -186,6 +186,9 @@ struct SluiceBrowserView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { browser.webView?.reload() } label: { Image(systemName: "arrow.clockwise") }
                 }
+            }
+            .onAppear {
+                if browser.currentURL.isEmpty { browser.load(address) }
             }
             .onChange(of: browser.currentURL) { _, value in
                 if !value.isEmpty { address = value }
