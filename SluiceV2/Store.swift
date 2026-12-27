@@ -100,7 +100,7 @@ final class SluiceStore: ObservableObject {
             let url = folder.appendingPathComponent(cloudBackupFilename)
             guard let data = try? Data(contentsOf: url),
                   (try? JSONDecoder().decode(LibrarySnapshot.self, from: data)) != nil else { continue }
-            let date = (try? url.resourceValues(forKeys: [.contentModificationDate]).contentModificationDate) ?? .distantPast
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
             if newest == nil || date > newest!.date { newest = (data, date) }
         }
         guard let newest else { throw BackupError.noCloudBackup }
