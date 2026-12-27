@@ -35,10 +35,24 @@ final class SluiceStore: ObservableObject {
         }.sorted { $0.discoveredAt > $1.discoveredAt }
     }
 
+    func backupData() -> Data? {
+        try? JSONEncoder().encode(LibrarySnapshot(sources: sources, assets: assets))
+    }
+
+    func restore(from data: Data) throws {
+        let snapshot = try JSONDecoder().decode(LibrarySnapshot.self, from: data)
+        sources = snapshot.sources
+        assets = snapshot.assets
+        persist()
+        status = "Backup restored · \(sources.count) sites · \(assets.count) media items"
+    }
+
     func addSource(_ text: String) {
-        let candidate = text.contains("://") ? text : "https://" + text
-        guard let url = URL(string: candidate), let host = url.host,
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+        let candidate = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = candidate.contains("://") ? candidate : "https://" + candidate
+        guard let url = URL(string: normalized), let host = url.host,
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              host.contains(".") else {
             status = "Enter a valid website URL"
             return
         }
@@ -54,18 +68,25 @@ final class SluiceStore: ObservableObject {
 
     func startCrawl(_ source: MediaSource) {
         task?.cancel()
+        let previous = task
         isCrawling = true
-        status = "Starting discovery"
+        status = "Preparing to scan \(source.url.host ?? source.url.absoluteString)"
         task = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
             await crawler.crawl(source: source, pageLimit: 80, progress: { update in
                 await MainActor.run { self.status = update.status }
             }, batch: { batch in
                 await MainActor.run {
                     let known = Set(self.assets.map(\.id))
-                    self.assets.append(contentsOf: batch.filter { !known.contains($0.id) })
-                    self.persist()
+                    let additions = batch.filter { !known.contains($0.id) }
+                    if !additions.isEmpty {
+                        self.assets.append(contentsOf: additions)
+                        self.persist()
+                    }
                 }
             })
+            guard !Task.isCancelled else { return }
             self.isCrawling = false
             if let index = self.sources.firstIndex(where: { $0.id == source.id }) {
                 self.sources[index].lastCrawledAt = .now
