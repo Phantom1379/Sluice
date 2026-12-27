@@ -120,7 +120,7 @@ struct SluiceRootView: View {
                 }
                 Button { tab = 1 } label: {
                     Image(systemName: "heart").font(.system(size: 22, weight: .regular))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                 }
                 if store.isCrawling {
                     Button { store.stop() } label: {
@@ -249,7 +249,7 @@ struct SluiceRootView: View {
                             Image(systemName: "plus").font(.system(size: 22, weight: .medium))
                                 .foregroundStyle(SluiceStyle.accent)
                         }
-                        Text("Add site").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                        Text("Add site").font(.system(size: 10, weight: .medium)).foregroundStyle(.primary.opacity(0.8))
                     }
                 }.buttonStyle(.plain)
 
@@ -268,7 +268,7 @@ struct SluiceRootView: View {
                                     .foregroundStyle(SluiceStyle.accent)
                             }
                             Text(source.url.host?.replacingOccurrences(of: "www.", with: "") ?? "Website")
-                                .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(.primary.opacity(0.8))
                                 .lineLimit(1).frame(width: 76)
                         }
                     }.buttonStyle(.plain)
@@ -287,7 +287,7 @@ struct SluiceRootView: View {
                     spaceButton(.adult)
                 }
                 .padding(3)
-                .background(.white.opacity(0.055), in: Capsule())
+                .background(.primary.opacity(0.055), in: Capsule())
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(SluiceStyle.muted)
@@ -298,7 +298,7 @@ struct SluiceRootView: View {
             .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
             Button { isGrid.toggle() } label: {
                 Image(systemName: isGrid ? "rectangle.portrait" : "square.grid.2x2")
-                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.primary)
                     .frame(width: 40, height: 40)
                     .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
             }
@@ -523,7 +523,7 @@ struct SluiceRootView: View {
                 Spacer()
                 Button { showAdd = false } label: {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(SluiceStyle.muted).padding(9).background(.white.opacity(0.08), in: Circle())
+                        .foregroundStyle(SluiceStyle.muted).padding(9).background(.primary.opacity(0.08), in: Circle())
                 }
             }
             TextField("https://example.com/gallery", text: $address)
@@ -629,10 +629,10 @@ private struct MediaFeedPost: View {
                         .background(SluiceStyle.panel).clipped()
                     if asset.kind == .video {
                         Image(systemName: "play.fill").font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white).padding(13).background(.black.opacity(0.55), in: Circle())
+                            .foregroundStyle(.primary).padding(13).background(.black.opacity(0.55), in: Circle())
                             .padding(14)
                     } else if asset.kind == .gif {
-                        Text("GIF").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                        Text("GIF").font(.system(size: 9, weight: .heavy)).foregroundStyle(.primary)
                             .padding(.horizontal, 8).padding(.vertical, 5)
                             .background(.black.opacity(0.65), in: Capsule()).padding(12)
                     }
@@ -647,10 +647,10 @@ private struct MediaFeedPost: View {
                         .foregroundStyle(asset.isFavourite ? .pink : .white)
                 }
                 Button { store.selectedAsset = asset } label: {
-                    Image(systemName: "bubble.right").foregroundStyle(.white)
+                    Image(systemName: "bubble.right").foregroundStyle(.primary)
                 }
                 ShareLink(item: asset.url) {
-                    Image(systemName: "paperplane").foregroundStyle(.white)
+                    Image(systemName: "paperplane").foregroundStyle(.primary)
                 }
                 Spacer()
                 Button { store.toggleFavourite(asset) } label: {
@@ -661,7 +661,7 @@ private struct MediaFeedPost: View {
             .font(.system(size: 19, weight: .regular))
             .padding(.horizontal, 5).padding(.top, 11).padding(.bottom, 8)
 
-            Text(asset.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+            Text(asset.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.primary.opacity(0.9))
                 .lineLimit(2).padding(.horizontal, 5)
             Text(asset.url.host ?? asset.url.absoluteString)
                 .font(.system(size: 10)).foregroundStyle(SluiceStyle.muted)
@@ -713,7 +713,7 @@ private struct MediaGridCell: View {
             .frame(height: height).frame(maxWidth: .infinity).clipped()
             if asset.kind == .video || asset.kind == .gif {
                 Image(systemName: asset.kind == .video ? "play.fill" : "livephoto")
-                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.primary)
                     .padding(7).background(.black.opacity(0.6), in: Circle()).padding(7)
             }
         }
