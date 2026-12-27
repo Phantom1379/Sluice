@@ -8,27 +8,29 @@ struct MediaCandidate: Hashable {
 struct MediaExtractor {
     private let attributeNames = [
         "src", "href", "data-src", "data-original", "data-lazy-src", "data-full",
-        "data-large-file", "data-video", "data-mp4", "data-gif", "poster",
-        "content", "srcset", "data-srcset"
+        "data-large-file", "data-video", "data-mp4", "data-gif", "data-image",
+        "data-poster", "poster", "content", "srcset", "data-srcset"
     ]
     private let mediaExtensions: Set<String> = [
-        "gif", "apng", "png", "jpg", "jpeg", "webp", "avif", "heic", "heif",
-        "mp4", "m4v", "mov", "webm", "m3u8", "mpd"
+        "gif", "apng", "png", "jpg", "jpeg", "jpe", "jfif", "webp", "avif",
+        "heic", "heif", "tif", "tiff", "bmp", "svg", "ico", "cur", "jxl",
+        "mp4", "m4v", "mov", "webm", "m3u8", "mpd", "3gp", "3g2", "mpg",
+        "mpeg", "mpe", "m2v", "ts", "mts", "m2ts", "avi", "mkv", "ogv", "ogg"
     ]
 
     func extract(from html: String, pageURL: URL) -> [MediaCandidate] {
         var results: [String: MediaCandidate] = [:]
-        let tagPattern = #"<(?:img|video|source|a|meta|image)\b[^>]*>"#
+        let tagPattern = #"<(?:img|video|source|a|meta|image|picture|object|embed)[^>]*>"#
         guard let tagRegex = try? NSRegularExpression(pattern: tagPattern, options: [.caseInsensitive]) else { return [] }
         let ns = html as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
 
         for match in tagRegex.matches(in: html, range: fullRange) {
             let tag = ns.substring(with: match.range)
-            let title = capture(#"(?:alt|title|aria-label)\s*=\s*["']([^"']{1,240})["']"#, in: tag) ?? pageURL.host ?? "Media"
+            let title = capture(#"(?:alt|title|aria-label)s*=s*["']([^"']{1,240})["']"#, in: tag) ?? pageURL.host ?? "Media"
             for name in attributeNames {
                 let escaped = NSRegularExpression.escapedPattern(for: name)
-                let pattern = "\\b" + escaped + #"\s*=\s*["']([^"']{4,3000})["']"#
+                let pattern = "\\b" + escaped + #"s*=s*["']([^"']{4,5000})["']"#
                 guard let value = capture(pattern, in: tag) else { continue }
                 let values = name.contains("srcset")
                     ? value.split(separator: ",").compactMap { $0.split(whereSeparator: \.isWhitespace).first.map(String.init) }
@@ -49,7 +51,6 @@ struct MediaExtractor {
                 results[url.absoluteString] = results[url.absoluteString] ?? MediaCandidate(url: url, title: pageURL.host ?? "Media")
             }
         }
-
         return Array(results.values)
     }
 
@@ -63,8 +64,7 @@ struct MediaExtractor {
             guard let url = URL(string: raw, relativeTo: pageURL)?.absoluteURL,
                   url.host?.lowercased() == host.lowercased(),
                   ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-                  !AdHostFilter.isAdvertisingHost(url),
-                  !isMediaLike(url),
+                  !AdHostFilter.isAdvertisingHost(url), !isMediaLike(url),
                   found.insert(url.absoluteString).inserted else { return nil }
             return url
         }
