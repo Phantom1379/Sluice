@@ -117,8 +117,17 @@ private final class SluiceBrowserController: ObservableObject {
             })();
             """
             do {
-                let result = try await view.evaluateJavaScript(script)
-                let urls = result as? [String] ?? []
+                // Await the async page scan and return JSON text. WebKit cannot
+                // bridge a JavaScript array/Promise returned by evaluateJavaScript.
+                let result = try await view.callAsyncJavaScript(
+                    script,
+                    arguments: [:],
+                    in: nil,
+                    contentWorld: .page
+                )
+                let json = result as? String ?? "[]"
+                let data = Data(json.utf8)
+                let urls = (try? JSONSerialization.jsonObject(with: data)) as? [String] ?? []
                 lastScanCount = urls.count
                 await store.importBrowserMedia(urls, pageURL: page)
                 scanStatus = store.status
@@ -133,7 +142,7 @@ struct SluiceBrowserView: View {
     @EnvironmentObject private var store: SluiceStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browser = SluiceBrowserController()
-    @State private var address = "https://fedinsfw.app/c/sissycaptions"
+    @State private var address = ""
 
     var body: some View {
         NavigationStack {
@@ -153,9 +162,22 @@ struct SluiceBrowserView: View {
                     Button { browser.load(address) } label: {
                         Image(systemName: "arrow.right").frame(width: 34, height: 38)
                     }
+                    .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
+                if browser.currentURL.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "globe").font(.system(size: 34, weight: .light))
+                            .foregroundStyle(.secondary)
+                        Text("Manual browser fallback").font(.system(size: 17, weight: .semibold))
+                        Text("Enter a website only if the automatic URL scan cannot read its content.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).frame(maxWidth: 260)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 BrowserWebView(controller: browser)
+                    .frame(height: browser.currentURL.isEmpty ? 0 : nil)
                     .ignoresSafeArea(edges: .bottom)
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -179,16 +201,13 @@ struct SluiceBrowserView: View {
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(Color(uiColor: .secondarySystemBackground))
             }
-            .navigationTitle("Sluice Browser")
+            .navigationTitle("Manual browser fallback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { browser.webView?.reload() } label: { Image(systemName: "arrow.clockwise") }
                 }
-            }
-            .onAppear {
-                if browser.currentURL.isEmpty { browser.load(address) }
             }
             .onChange(of: browser.currentURL) { _, value in
                 if !value.isEmpty { address = value }
