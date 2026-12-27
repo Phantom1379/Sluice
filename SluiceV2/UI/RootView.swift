@@ -25,17 +25,30 @@ struct SluiceRootView: View {
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760
+            let outerLayout = geometry.size.width >= 350 && geometry.size.width < 700
             VStack(spacing: 0) {
-                header
-                if wide {
+                if outerLayout {
                     HStack(spacing: 0) {
-                        sidebar.frame(width: 210)
-                        Rectangle().fill(SluiceStyle.line).frame(width: 1)
-                        mainContent
+                        VStack(spacing: 0) {
+                            header
+                            mainContent
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        controlRail
+                            .frame(width: 66)
                     }
                 } else {
-                    mainContent
-                    bottomBar
+                    header
+                    if wide {
+                        HStack(spacing: 0) {
+                            sidebar.frame(width: 210)
+                            Rectangle().fill(SluiceStyle.line).frame(width: 1)
+                            mainContent
+                        }
+                    } else {
+                        mainContent
+                        bottomBar
+                    }
                 }
             }
             .background(SluiceStyle.background.ignoresSafeArea())
@@ -96,6 +109,54 @@ struct SluiceRootView: View {
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 11)
         .background(SluiceStyle.background)
         .overlay(alignment: .bottom) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
+    }
+
+    // On the narrow outer display, navigation and collection controls live in
+    // a dedicated black rail so the media canvas can use the remaining width.
+    private var controlRail: some View {
+        VStack(spacing: 13) {
+            Rectangle().fill(SluiceStyle.line).frame(height: 0.5)
+            VStack(spacing: 8) {
+                spaceButton(.safe, vertical: true)
+                spaceButton(.adult, vertical: true)
+            }
+            Rectangle().fill(SluiceStyle.line).frame(height: 0.5)
+            railButton(0, symbol: "house.fill")
+            railButton(1, symbol: "heart")
+            railButton(2, symbol: "globe")
+            railButton(3, symbol: "gearshape")
+            Spacer(minLength: 8)
+            Button { showAdd = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 42, height: 42)
+                    .background(SluiceStyle.accent, in: RoundedRectangle(cornerRadius: 14))
+            }
+            if store.isCrawling {
+                Button { store.stop() } label: {
+                    Image(systemName: "stop.fill").foregroundStyle(.orange)
+                }
+            }
+            Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 10)
+        .frame(maxHeight: .infinity)
+        .background(Color.black)
+        .overlay(alignment: .leading) { Rectangle().fill(SluiceStyle.line).frame(width: 0.5) }
+    }
+
+    private func railButton(_ index: Int, symbol: String) -> some View {
+        Button { tab = index } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(tab == index ? SluiceStyle.accent : SluiceStyle.muted)
+                .frame(width: 48, height: 46)
+                .background(tab == index ? SluiceStyle.accent.opacity(0.10) : .clear,
+                            in: RoundedRectangle(cornerRadius: 13))
+        }
+        .buttonStyle(.plain)
     }
 
     private var sidebar: some View {
@@ -193,7 +254,15 @@ struct SluiceRootView: View {
     }
 
     private var feedToolbar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            if !store.sources.isEmpty || store.selectedSpace == .adult {
+                HStack(spacing: 4) {
+                    spaceButton(.safe)
+                    spaceButton(.adult)
+                }
+                .padding(3)
+                .background(.white.opacity(0.055), in: Capsule())
+            }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(SluiceStyle.muted)
                 TextField("Search your library", text: $store.search)
@@ -461,14 +530,18 @@ struct SluiceRootView: View {
         }.buttonStyle(.plain)
     }
 
-    private func spaceButton(_ space: ContentSpace) -> some View {
+    private func spaceButton(_ space: ContentSpace, vertical: Bool = false) -> some View {
         Button {
             if space == .adult && !store.adultConsent { showAdultConsent = true }
             else { store.selectedSpace = space }
         } label: {
-            Text(space.title).font(.system(size: 10, weight: .bold))
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(store.selectedSpace == space ? SluiceStyle.accent : .clear, in: Capsule())
+            Text(vertical ? String(space.title.prefix(1)) : space.title)
+                .font(.system(size: vertical ? 11 : 10, weight: .bold))
+                .frame(width: vertical ? 42 : nil, height: vertical ? 38 : nil)
+                .padding(.horizontal, vertical ? 0 : 12)
+                .padding(.vertical, vertical ? 0 : 8)
+                .background(store.selectedSpace == space ? SluiceStyle.accent : .clear,
+                            in: RoundedRectangle(cornerRadius: vertical ? 12 :  Capsule().hashValue == 0 ? 10 : 20))
                 .foregroundStyle(store.selectedSpace == space ? .black : SluiceStyle.muted)
         }.buttonStyle(.plain)
     }
