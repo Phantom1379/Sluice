@@ -59,8 +59,8 @@ struct SluiceRootView: View {
                 }
             }
             .background(SluiceStyle.background.ignoresSafeArea())
-            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid }
-            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue }
+            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid; usesControlRail = geometry.size.width >= 350 && geometry.size.width < 760 }
+            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue; usesControlRail = newValue >= 350 && newValue < 760 }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
                 MediaDetailView(asset: asset).environmentObject(store)
@@ -97,14 +97,6 @@ struct SluiceRootView: View {
             } catch {
                 backupMessage = "Restore failed: \(error.localizedDescription)"
             }
-        }
-        .onAppear {
-            isGrid = defaultGrid
-            usesControlRail = geometry.size.width >= 350 && geometry.size.width < 760
-        }
-        .onChange(of: geometry.size.width) { _, width in
-            viewportWidth = width
-            usesControlRail = width >= 350 && width < 760
         }
     }
 
