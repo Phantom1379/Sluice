@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import ImageIO
 
-// ImageIO decodes supported still and animated formats (GIF, APNG and WebP
-// where the OS decoder is available) without converting or recompressing files.
+// Uses ImageIO's native frame decoder for animated GIF, APNG and WebP
+// when supported by the installed iOS image codecs.
 struct AnimatedGIFView: UIViewRepresentable {
     let url: URL
 
@@ -32,8 +32,7 @@ struct AnimatedGIFView: UIViewRepresentable {
             imageView.stopAnimating()
             imageView.animationImages = nil
             task = URLSession.shared.dataTask(with: url) { data, _, _ in
-                guard let data,
-                      let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+                guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
                 let count = CGImageSourceGetCount(source)
                 guard count > 0 else { return }
                 if count == 1 {
@@ -41,7 +40,6 @@ struct AnimatedGIFView: UIViewRepresentable {
                     DispatchQueue.main.async { imageView.image = UIImage(cgImage: frame) }
                     return
                 }
-
                 let frameLimit = min(count, 360)
                 var frames: [UIImage] = []
                 var totalDuration: TimeInterval = 0
@@ -49,13 +47,8 @@ struct AnimatedGIFView: UIViewRepresentable {
                     guard let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
                     let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
                     let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-                    let png = properties?[kCGImagePropertyPNGDictionary] as? [CFString: Any]
-                    let webp = properties?[kCGImagePropertyWebPDictionary] as? [CFString: Any]
                     let delay = (gif?[kCGImagePropertyGIFUnclampedDelayTime] as? NSNumber)?.doubleValue
                         ?? (gif?[kCGImagePropertyGIFDelayTime] as? NSNumber)?.doubleValue
-                        ?? (png?[kCGImagePropertyAPNGUnclampedDelayTime] as? NSNumber)?.doubleValue
-                        ?? (png?[kCGImagePropertyAPNGDelayTime] as? NSNumber)?.doubleValue
-                        ?? (webp?[kCGImagePropertyWebPDelayTime] as? NSNumber)?.doubleValue
                         ?? 0.1
                     let frameDelay = max(0.02, min(delay, 2.0))
                     totalDuration += frameDelay
