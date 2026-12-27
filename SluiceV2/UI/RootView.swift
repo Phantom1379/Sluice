@@ -40,8 +40,40 @@ struct SluiceRootView: View {
             let outerLayout = width < 540
             let innerPortrait = width >= 540 && width < 760
             let wideLayout = width >= 760
+            let fold: CGRect? = {
+                if #available(iOS 27.1, *) {
+                    return geometry.reservedRegions(kind: .division).first?.frame
+                }
+                return nil
+            }()
+            let verticalFold = fold.map { $0.height > $0.width && $0.width > 0 } ?? false
             VStack(spacing: 0) {
-                if outerLayout {
+                if let fold, verticalFold {
+                    // Keep the navigation pane and media canvas on opposite
+                    // sides of the active physical hinge.
+                    HStack(spacing: 0) {
+                        sidebar.frame(width: fold.minX)
+                        Color.clear.frame(width: fold.width)
+                        VStack(spacing: 0) {
+                            header
+                            mainContent
+                        }
+                        .frame(width: max(0, width - fold.maxX))
+                        .frame(maxHeight: .infinity)
+                    }
+                } else if let fold, fold.height > 0 && fold.width >= fold.height {
+                    // In the laptop pose, keep the primary content above the
+                    // horizontal hinge and move navigation below it.
+                    VStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            header
+                            mainContent
+                        }
+                        .frame(height: max(0, fold.minY))
+                        Color.clear.frame(height: fold.height)
+                        bottomBar.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }
+                } else if outerLayout {
                     HStack(spacing: 0) {
                         VStack(spacing: 0) {
                             header
@@ -68,7 +100,7 @@ struct SluiceRootView: View {
             .background(SluiceStyle.background.ignoresSafeArea())
             .onAppear {
                 let sidebarWidth = min(max(width * 0.21, 180), 240)
-                viewportWidth = max(280, width - (outerLayout ? 64 : (wideLayout ? sidebarWidth : 0)))
+                viewportWidth = max(280, width - (verticalFold ? fold!.maxX : (outerLayout ? 64 : (wideLayout ? sidebarWidth : 0))))
                 isGrid = defaultGrid
                 isWideLayout = wideLayout
                 isInnerPortrait = innerPortrait
@@ -77,9 +109,16 @@ struct SluiceRootView: View {
                 let narrow = newWidth < 540
                 let wide = newWidth >= 760
                 let sidebarWidth = min(max(newWidth * 0.21, 180), 240)
-                viewportWidth = max(280, newWidth - (narrow ? 64 : (wide ? sidebarWidth : 0)))
+                let activeFold = fold
+                let hasVerticalFold = activeFold.map { $0.height > $0.width && $0.width > 0 } ?? false
+                viewportWidth = max(280, newWidth - (hasVerticalFold ? activeFold!.maxX : (narrow ? 64 : (wide ? sidebarWidth : 0))))
                 isWideLayout = wide
                 isInnerPortrait = newWidth >= 540 && newWidth < 760
+            }
+            .onChange(of: fold) { _, newFold in
+                let isVertical = newFold.map { $0.height > $0.width && $0.width > 0 } ?? false
+                let sidebarWidth = min(max(geometry.size.width * 0.21, 180), 240)
+                viewportWidth = max(280, geometry.size.width - (isVertical ? (newFold?.maxX ?? 0) : (outerLayout ? 64 : (wideLayout ? sidebarWidth : 0))))
             }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
