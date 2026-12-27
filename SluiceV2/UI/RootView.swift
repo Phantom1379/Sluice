@@ -445,7 +445,7 @@ private struct MediaFeedPost: View {
                         .foregroundStyle(asset.isFavourite ? .pink : .white)
                 }
                 Button { store.selectedAsset = asset } label: {
-                    Image(systemName: "arrow.down.to.line").foregroundStyle(.white)
+                    Image(systemName: "bubble.right").foregroundStyle(.white)
                 }
                 ShareLink(item: asset.url) {
                     Image(systemName: "paperplane").foregroundStyle(.white)
