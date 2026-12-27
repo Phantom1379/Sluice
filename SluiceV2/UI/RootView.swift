@@ -384,9 +384,7 @@ struct SluiceRootView: View {
     }
 
     private func activeFold(in geometry: GeometryProxy) -> CGRect? {
-        if #available(iOS 27.1, *) {
-            return geometry.reservedRegions(kind: .division).first(where: \.isActive)?.frame
-        }
+        // The current iOS SDK does not expose fold/hinge reserved regions.
         return nil
     }
 
