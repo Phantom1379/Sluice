@@ -25,7 +25,7 @@ struct SluiceRootView: View {
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760
-            let outerLayout = geometry.size.width >= 350 && geometry.size.width < 700
+            let outerLayout = geometry.size.width >= 350 && geometry.size.width < 760
             VStack(spacing: 0) {
                 if outerLayout {
                     HStack(spacing: 0) {
@@ -255,14 +255,12 @@ struct SluiceRootView: View {
 
     private var feedToolbar: some View {
         HStack(spacing: 8) {
-            if !store.sources.isEmpty || store.selectedSpace == .adult {
-                HStack(spacing: 4) {
-                    spaceButton(.safe)
-                    spaceButton(.adult)
-                }
-                .padding(3)
-                .background(.white.opacity(0.055), in: Capsule())
+            HStack(spacing: 4) {
+                spaceButton(.safe)
+                spaceButton(.adult)
             }
+            .padding(3)
+            .background(.white.opacity(0.055), in: Capsule())
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(SluiceStyle.muted)
                 TextField("Search your library", text: $store.search)
@@ -535,13 +533,13 @@ struct SluiceRootView: View {
             if space == .adult && !store.adultConsent { showAdultConsent = true }
             else { store.selectedSpace = space }
         } label: {
-            Text(vertical ? String(space.title.prefix(1)) : space.title)
+            Text(space.title)
                 .font(.system(size: vertical ? 11 : 10, weight: .bold))
                 .frame(width: vertical ? 42 : nil, height: vertical ? 38 : nil)
                 .padding(.horizontal, vertical ? 0 : 12)
                 .padding(.vertical, vertical ? 0 : 8)
                 .background(store.selectedSpace == space ? SluiceStyle.accent : .clear,
-                            in: RoundedRectangle(cornerRadius: vertical ? 12 :  Capsule().hashValue == 0 ? 10 : 20))
+                            in: RoundedRectangle(cornerRadius: vertical ? 12 : 20))
                 .foregroundStyle(store.selectedSpace == space ? .black : SluiceStyle.muted)
         }.buttonStyle(.plain)
     }
