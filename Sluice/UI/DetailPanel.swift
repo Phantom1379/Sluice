@@ -13,6 +13,7 @@ struct DetailPanel: View {
     @State private var copied = false
     @State private var shareURL: URL?
     @State private var muted = true
+    @State private var playing = true
     @State private var videoFailed = false
     @State private var attempt = 0
     @State private var zoomScale: CGFloat = 1.0
@@ -37,7 +38,7 @@ struct DetailPanel: View {
                     if videoFailed {
                         retryVideo
                     } else {
-                        LoopingVideo(url: live.remoteURL, referer: live.pageURL, muted: muted, failed: $videoFailed)
+                        LoopingVideo(url: live.remoteURL, referer: live.pageURL, muted: muted, playing: $playing, failed: $videoFailed)
                             .id("\(live.id)-\(attempt)")
                     }
                 } else {
@@ -62,6 +63,7 @@ struct DetailPanel: View {
                 zoomScale = 1.0
                 saved = false
                 videoFailed = false
+                playing = true
             }
 
             metadata
@@ -185,6 +187,7 @@ struct DetailPanel: View {
                 .disabled(busy)
 
                 if live.kind.isVideo {
+                    iconButton(playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
                 }
                 iconButton(exporting ? "hourglass" : "square.and.arrow.up") {
