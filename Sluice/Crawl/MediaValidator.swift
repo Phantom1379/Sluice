@@ -64,7 +64,29 @@ struct MediaValidator {
         return rule.kind
     }
 
-    private func inferRule(from url: URL) -> Rule? {
+    private func inferRule(from url: URL, data: Data) -> Rule? {
+        let bytes = Array(data.prefix(16))
+        if bytes.starts(with: Array("GIF87a".utf8)) || bytes.starts(with: Array("GIF89a".utf8)) {
+            return Self.rules["image/gif"]
+        }
+        if bytes.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+            return Self.rules["image/png"]
+        }
+        if bytes.starts(with: [0xFF, 0xD8, 0xFF]) {
+            return Self.rules["image/jpeg"]
+        }
+        if bytes.count >= 12, String(bytes: bytes[8..<12], encoding: .ascii) == "WEBP" {
+            return Self.rules["image/webp"]
+        }
+        if bytes.count >= 12, String(bytes: bytes[4..<8], encoding: .ascii) == "ftyp" {
+            let brand = String(bytes: bytes[8..<12], encoding: .ascii) ?? ""
+            if brand.hasPrefix("qt") { return Self.rules["video/quicktime"] }
+            if brand.hasPrefix("avif") { return Self.rules["image/avif"] }
+            if brand.hasPrefix("heic") || brand.hasPrefix("heix") { return Self.rules["image/heic"] }
+            return Self.rules["video/mp4"]
+        }
+
+        // Fall back to a known extension only after checking the response bytes.
         let ext = url.pathExtension.lowercased()
         if HTMLExtractor.gifExtensions.contains(ext) { return Self.rules["image/gif"] }
         if HTMLExtractor.videoExtensions.contains(ext) { return Self.rules["video/mp4"] }
