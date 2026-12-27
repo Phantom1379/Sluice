@@ -305,27 +305,90 @@ struct SluiceRootView: View {
     private var settingsView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Settings").font(.system(size: 26, weight: .bold, design: .rounded))
-                settingsRow("Appearance", detail: "Dark, low-glare interface", icon: "moon.stars")
-                settingsRow("Library", detail: "Your discovery history is stored on this device", icon: "square.stack.3d.up")
-                settingsRow("Backup", detail: "Cloud backup and multi-drive restore are coming later", icon: "icloud")
-                settingsRow("Discovery", detail: store.status, icon: "waveform.path")
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Settings").font(.system(size: 26, weight: .bold, design: .rounded))
+                    Text("Changes are saved automatically on this device.")
+                        .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
+                }
+                settingsSection("FEED & DISPLAY") {
+                    settingsToggle("Open in grid view", detail: "Use the three-column library layout by default.", icon: "square.grid.2x2", value: $defaultGrid)
+                    settingsDivider
+                    settingsToggle("Show website stories", detail: "Show quick-rescan website circles above your feed.", icon: "circle.dashed", value: $showSourceStories)
+                    settingsDivider
+                    settingsToggle("Compact feed cards", detail: "Reduce the height of media previews while scrolling.", icon: "rectangle.compress.vertical", value: $compactFeed)
+                }
+                settingsSection("LIBRARY") {
+                    settingsRow("Local storage", detail: "Your sites, favourites and discovery history are saved on this device.", icon: "internaldrive")
+                    settingsDivider
+                    settingsRow("Cloud backup", detail: "Multi-drive backup and restore are not available yet.", icon: "icloud")
+                }
+                settingsSection("DISCOVERY") {
+                    settingsRow("Current status", detail: store.status, icon: "waveform.path")
+                    settingsDivider
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 17))
+                            .foregroundStyle(SluiceStyle.accent).frame(width: 38, height: 38)
+                            .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Scan websites").font(.system(size: 13, weight: .semibold))
+                            Text("Rescan every site in the selected collection.").font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                        }
+                        Spacer()
+                        Button("Scan") {
+                            let selected = store.sources.filter { $0.space == store.selectedSpace }
+                            for source in selected { store.startCrawl(source) }
+                        }
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.black).padding(.horizontal, 13).padding(.vertical, 8)
+                        .background(SluiceStyle.accent, in: Capsule())
+                    }
+                }
+                Text("Sluice V2 · Settings are stored locally. Cloud backup is still in development.")
+                    .font(.system(size: 10)).foregroundStyle(SluiceStyle.muted)
+                    .padding(.top, 2)
             }.padding(18)
         }
     }
 
-    private func settingsRow(_ title: String, detail: String, icon: String) -> some View {
-        HStack(spacing: 13) {
-            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(SluiceStyle.accent)
-                .frame(width: 40, height: 40).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 4) {
+    private var settingsDivider: some View {
+        Rectangle().fill(SluiceStyle.line).frame(height: 0.5).padding(.leading, 52)
+    }
+
+    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.system(size: 10, weight: .bold)).tracking(1.1)
+                .foregroundStyle(SluiceStyle.muted).padding(.horizontal, 4).padding(.bottom, 8)
+            VStack(spacing: 0, content: content)
+                .padding(12).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private func settingsToggle(_ title: String, detail: String, icon: String, value: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 17))
+                .foregroundStyle(SluiceStyle.accent).frame(width: 38, height: 38)
+                .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 13, weight: .semibold))
                 Text(detail).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Toggle(title, isOn: value).labelsHidden().tint(SluiceStyle.accent)
+        }.padding(.vertical, 7)
+    }
+
+    private func settingsRow(_ title: String, detail: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(SluiceStyle.accent)
+                .frame(width: 38, height: 38).background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
-        }
-        .padding(12).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+        }.padding(.vertical, 7)
     }
 
     private var addSheet: some View {
