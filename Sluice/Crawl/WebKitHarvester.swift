@@ -1,5 +1,6 @@
 import Foundation
 import WebKit
+import UIKit
 
 @MainActor
 final class WebKitHarvester: NSObject, WKNavigationDelegate {
@@ -21,11 +22,12 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
     })();
     """
 
-    func harvest(_ url: URL, settle: TimeInterval = 2.2) async -> String {
+    func harvest(_ url: URL, settle: TimeInterval = 0.9) async -> String {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.allowsInlineMediaPlayback = true
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 466, height: 932), configuration: config)
+        let screenBounds = UIScreen.main.bounds
+        let view = WKWebView(frame: CGRect(origin: .zero, size: screenBounds.size), configuration: config)
         view.navigationDelegate = self
         view.customUserAgent = MediaValidator.userAgent
         networkURLs = []
@@ -33,7 +35,7 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
 
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             loadContinuation = cont
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
                 self?.finishLoad()
             }
         }
@@ -42,10 +44,10 @@ final class WebKitHarvester: NSObject, WKNavigationDelegate {
         _ = try? await view.evaluateJavaScript(Self.ageGateDismissJS)
         try? await Task.sleep(for: .milliseconds(450))
 
-        for step in 1...4 {
+        for step in 1...3 {
             if Task.isCancelled { break }
             _ = try? await view.evaluateJavaScript("window.scrollTo(0, document.body.scrollHeight * \(step) / 4);")
-            try? await Task.sleep(for: .milliseconds(420))
+            try? await Task.sleep(for: .milliseconds(300))
         }
         try? await Task.sleep(for: .seconds(settle))
 
