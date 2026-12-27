@@ -187,13 +187,6 @@ private let engine = CrawlEngine()
                 self.isCrawling = false
                 return
             }
-            // Drop any chrome URLs that were streamed early but appeared on >3 pages
-            let keptHashes = Set(finalItems.map(\.urlHash))
-            let stale = self.items.filter { $0.sourceID == id && !keptHashes.contains($0.urlHash) && seenHashes.contains($0.urlHash) }
-            if !stale.isEmpty {
-                let staleSet = Set(stale.map(\.id))
-                self.items.removeAll { staleSet.contains($0.id) }
-            }
             let freshFinal = finalItems.filter { seenHashes.insert($0.urlHash).inserted }
             if !freshFinal.isEmpty {
                 self.items.append(contentsOf: freshFinal)

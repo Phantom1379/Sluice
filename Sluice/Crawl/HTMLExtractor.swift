@@ -21,7 +21,7 @@ struct HTMLExtractor {
                                                "photos", "pics", "gallery"]
     private static let imgTag = try! NSRegularExpression(pattern: #"<(?:img|video)\b[^>]*>"#, options: [.caseInsensitive])
     private static let attributePattern = try! NSRegularExpression(
-        pattern: #"(?:src|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
+        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
     private static let srcsetPattern = try! NSRegularExpression(
         pattern: #"(?:srcset|data-srcset)\s*=\s*["']([^"']{8,2000})["']"#,

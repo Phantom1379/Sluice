@@ -42,8 +42,7 @@ actor CrawlEngine {
 
         var results: [GifItem] = []
         var visited = Set<String>()
-        var pageCount: [String: Int] = [:]
-        var items: [String: GifItem] = [:]
+            var items: [String: GifItem] = [:]
         var pages = 0
         var seenMotion = false
 
@@ -84,7 +83,6 @@ actor CrawlEngine {
 
             let pending = found.prefix(160).filter { candidate in
                 let key = URLNormalizer.canonical(candidate.url)
-                pageCount[key, default: 0] += 1
                 return items[key] == nil
             }
 
@@ -145,11 +143,9 @@ actor CrawlEngine {
             }
         }
 
-        for (key, item) in items {
-            if (pageCount[key] ?? 0) <= 3 { results.append(item) }
-        }
+        results = Array(items.values)
         await onProgress(CrawlProgress(
-            status: "\(results.count) kept · \(items.count - results.count) chrome dropped",
+            status: "\(results.count) media found",
             pagesVisited: pages,
             itemsFound: results.count
         ))
