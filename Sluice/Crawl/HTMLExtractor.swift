@@ -12,7 +12,7 @@ struct Candidate: Sendable {
 struct HTMLExtractor {
     static let gifExtensions: Set<String> = ["gif"]
     static let imageExtensions: Set<String> = ["webp", "png", "jpg", "jpeg", "avif", "heic", "heif"]
-    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "m3u8"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
     static let motionExtensions: Set<String> = videoExtensions.union(gifExtensions)
     static let mediaExtensions: Set<String> = gifExtensions.union(imageExtensions).union(videoExtensions)
     static let textExtensions: Set<String> = ["svg", "txt", "pdf", "json", "xml", "css", "js", "html", "rss", "ico"]
@@ -48,10 +48,8 @@ struct HTMLExtractor {
     private static let sourcePattern = try! NSRegularExpression(
         pattern: #"<(?:source|video)\b[^>]+src\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
-    private static let rawResourceURLPattern = try! NSRegularExpression(
-        pattern: #"(https?://[^\s"'<>]{6,1200})"#, options: [.caseInsensitive])
     private static let bareMediaURLPattern = try! NSRegularExpression(
-        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|m3u8|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
+        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
         options: [.caseInsensitive])
     private static let anchorPattern = try! NSRegularExpression(
         pattern: #"<a\b[^>]*href\s*=\s*["']([^"']{4,600})["']"#, options: [.caseInsensitive])
@@ -75,16 +73,9 @@ struct HTMLExtractor {
             let title = firstCapture(Self.titlePattern, in: block)
             let w = firstCapture(Self.widthPattern, in: block).flatMap(Int.init)
             let h = firstCapture(Self.heightPattern, in: block).flatMap(Int.init)
+            // Skip obvious tiny icons declared in HTML
+            if let w, let h, (w < 80 || h < 80) { continue }
             byURL[url] = candidate(url: url, title: title, width: w, height: h)
-        }
-
-        // WebKit resource logs are plain URLs, not HTML attributes.
-        for match in Self.rawResourceURLPattern.matches(in: unescaped, range: NSRange(location: 0, length: length)) {
-            guard match.numberOfRanges > 1 else { continue }
-            let raw = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: CharacterSet(charactersIn: ".,);"))
-            if let url = resolve(raw, pageURL), byURL[url] == nil {
-                byURL[url] = candidate(url: url, title: nil, width: nil, height: nil)
-            }
         }
 
         for regex in [Self.attributePattern, Self.metaPattern, Self.sourcePattern, Self.cssURLPattern, Self.bareMediaURLPattern] {
@@ -209,6 +200,8 @@ struct HTMLExtractor {
               var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         comps.fragment = nil
+        comps.queryItems = comps.queryItems?.filter { !$0.name.hasPrefix("utm_") }
+        if comps.queryItems?.isEmpty == true { comps.queryItems = nil }
         url = comps.url ?? url
         return isCandidate(url) ? url : nil
     }
@@ -217,8 +210,13 @@ struct HTMLExtractor {
         guard url.scheme == "https" || url.scheme == "http" else { return false }
         if AdFilter.isAdURL(url) { return false }
         let ext = url.pathExtension.lowercased()
+        let path = url.path.lowercased()
         if Self.textExtensions.contains(ext) { return false }
-        // Accept extensionless media/CDN URLs too; the MIME validator decides actual type.
-        return true
+        if Self.mediaExtensions.contains(ext) {
+            return !Self.chromeFragments.contains { path.contains($0) }
+        }
+        guard let host = url.host?.lowercased(),
+              Self.knownHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return false }
+        return !Self.chromeFragments.contains { path.contains($0) }
     }
 }
