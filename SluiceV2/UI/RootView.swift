@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import Photos
 
 struct SluiceRootView: View {
     @EnvironmentObject private var store: SluiceStore
@@ -7,6 +8,7 @@ struct SluiceRootView: View {
     @State private var tab = 0
     @State private var showAdultConsent = false
     @State private var showAdd = false
+    @State private var isGrid = true
 
     var body: some View {
         GeometryReader { geometry in
@@ -87,6 +89,10 @@ struct SluiceRootView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search titles, URLs…", text: $store.search)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button { isGrid.toggle() } label: {
+                    Image(systemName: isGrid ? "rectangle.grid.2x2" : "rectangle.stack")
+                        .foregroundStyle(Color(red: 0.72, green: 0.94, blue: 0.30))
+                }
             }
             .padding(12).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
             .padding(.horizontal, 16)
@@ -97,14 +103,24 @@ struct SluiceRootView: View {
                 settingsView
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 8)], spacing: 8) {
-                        ForEach(tab == 1 ? store.visibleAssets.filter(\.isFavourite) : store.visibleAssets) { asset in
-                            Button { store.selectedAsset = asset } label: {
-                                MediaTile(asset: asset)
-                            }.buttonStyle(.plain)
+                    let shown = tab == 1 ? store.visibleAssets.filter(\.isFavourite) : store.visibleAssets
+                    if isGrid {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 8)], spacing: 8) {
+                            ForEach(shown) { asset in
+                                Button { store.selectedAsset = asset } label: { MediaTile(asset: asset) }
+                                    .buttonStyle(.plain)
+                            }
                         }
+                        .padding(.horizontal, 12).padding(.bottom, 24)
+                    } else {
+                        LazyVStack(spacing: 16) {
+                            ForEach(shown) { asset in
+                                Button { store.selectedAsset = asset } label: { MediaFeedCard(asset: asset) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.bottom, 24)
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 24)
                 }
                 .overlay {
                     if store.visibleAssets.isEmpty {
@@ -220,14 +236,34 @@ private struct MediaTile: View {
     }
 }
 
+private struct MediaFeedCard: View {
+    let asset: MediaAsset
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            MediaTile(asset: asset)
+                .frame(maxWidth: .infinity)
+            HStack {
+                Text(asset.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Spacer()
+                Text(asset.kind.rawValue.uppercased()).font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(red: 0.72, green: 0.94, blue: 0.30))
+            }
+        }
+        .padding(10)
+        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
 private struct MediaDetailView: View {
     @EnvironmentObject private var store: SluiceStore
     let asset: MediaAsset
     @Environment(\.dismiss) private var dismiss
+    @State private var downloadedFile: URL?
+    @State private var transferMessage = ""
 
     var body: some View {
         NavigationStack {
-            VStack {
+            VStack(spacing: 12) {
                 if asset.kind == .video {
                     VideoPlayer(player: AVPlayer(url: asset.url))
                         .aspectRatio(contentMode: .fit)
@@ -237,18 +273,62 @@ private struct MediaDetailView: View {
                         else { ProgressView() }
                     }
                 }
+                if !transferMessage.isEmpty {
+                    Text(transferMessage).font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).padding(.horizontal)
+                }
                 Spacer(minLength: 0)
             }
             .background(.black)
             .navigationTitle(asset.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        store.toggleFavourite(asset)
-                    } label: { Image(systemName: asset.isFavourite ? "star.fill" : "star") }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { store.toggleFavourite(asset) } label: {
+                        Image(systemName: asset.isFavourite ? "star.fill" : "star")
+                    }
+                    Button { download() } label: { Image(systemName: "arrow.down.to.line") }
+                    if let downloadedFile {
+                        ShareLink(item: downloadedFile)
+                        Button { saveToPhotos(downloadedFile) } label: { Image(systemName: "photo.badge.plus") }
+                    }
                 }
-                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: asset.url) }
+            }
+        }
+    }
+
+    private func download() {
+        Task {
+            do {
+                let (temporary, _) = try await URLSession.shared.download(from: asset.url)
+                let suffix = asset.url.pathExtension.isEmpty ? (asset.kind == .gif ? "gif" : asset.kind == .video ? "mp4" : "jpg") : asset.url.pathExtension
+                let destination = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("Sluice-\(UUID().uuidString).\(suffix)")
+                try FileManager.default.moveItem(at: temporary, to: destination)
+                downloadedFile = destination
+                transferMessage = "Downloaded. Use Share to export the original file."
+            } catch {
+                transferMessage = "Download failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func saveToPhotos(_ file: URL) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { authorization in
+            guard authorization == .authorized || authorization == .limited else {
+                DispatchQueue.main.async { transferMessage = "Photos access was not granted." }
+                return
+            }
+            PHPhotoLibrary.shared().performChanges {
+                if asset.kind == .video {
+                    PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file)
+                } else {
+                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: file)
+                }
+            } completionHandler: { success, error in
+                DispatchQueue.main.async {
+                    transferMessage = success ? "Saved to Photos." : "Photos save failed: \(error?.localizedDescription ?? "Unknown error")"
+                }
             }
         }
     }
