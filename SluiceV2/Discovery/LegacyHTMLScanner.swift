@@ -21,7 +21,7 @@ struct LegacyHTMLScanner {
         pattern: #"url\(\s*["']?([^"')]{4,5000}?)['"]?\s*\)"#,
         options: [.caseInsensitive])
     private static let barePattern = try! NSRegularExpression(
-        pattern: #"(https?://[^\s"'<>]+)"#,
+        pattern: #"((?:https?:)?//[^\s"'<>]+\.(?:mp4|mov|m4v|gif|apng|jpe?g|png|webp|avif|heic|heif|tiff?|bmp|svg|jxl|m3u8|mpd)(?:\?[^\s"'<>]*)?)"#,
         options: [.caseInsensitive])
     private static let jsonPattern = try! NSRegularExpression(
         pattern: #""(?:image|imageUrl|image_url|contentUrl|content_url|videoUrl|video_url|mediaUrl|media_url|fileUrl|file_url|original|originalUrl|large|full)"\s*:\s*"([^"]{4,5000})""#,
