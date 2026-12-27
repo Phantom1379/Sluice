@@ -8,12 +8,14 @@ permissions:
   contents: write
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '26.6.0'
+      - name: Verify iPhone Duo toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list devices available | grep -i 'iPhone Duo' || true
       - name: Generate app icon
         run: |
           python3 -m pip install --user --quiet pillow || python3 -m pip install --user --quiet --break-system-packages pillow
@@ -47,13 +49,21 @@ jobs:
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee xcodebuild.log | tail -50
-      - name: Compile iPhone Duo simulator target
+      - name: Build iPhone Duo simulator target
         run: |
           set -o pipefail
-          xcodebuild -project Sluice.xcodeproj -scheme Sluice \
-            -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-simulator \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log | tail -50
+          if xcrun simctl list devices available | grep -qi 'iPhone Duo'; then
+            xcodebuild -project Sluice.xcodeproj -scheme Sluice \
+              -configuration Debug -sdk iphonesimulator \
+              -destination 'platform=iOS Simulator,name=iPhone Duo' -derivedDataPath build-simulator \
+              CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log | tail -60
+          else
+            echo "iPhone Duo simulator not listed; compiling the generic iOS Simulator target."
+            xcodebuild -project Sluice.xcodeproj -scheme Sluice \
+              -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath build-simulator \
+              CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log | tail -60
+          fi
       - name: Package IPA
         run: |
           mkdir -p out/Payload
