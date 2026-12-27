@@ -14,15 +14,27 @@ final class SluiceStore: ObservableObject {
     private let crawler = MediaCrawler()
     private var task: Task<Void, Never>?
     private let fileURL: URL
+    private let recoveryURL: URL
 
     init() {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         fileURL = root.appendingPathComponent("sluice-v2-library.json")
-        if let data = try? Data(contentsOf: fileURL),
-           let snapshot = try? JSONDecoder().decode(LibrarySnapshot.self, from: data) {
-            sources = snapshot.sources
-            assets = snapshot.assets
+        recoveryURL = root.appendingPathComponent("sluice-v2-library-recovery.json")
+        // Prefer the primary database. If it is missing or damaged, recover the
+        // last complete automatic snapshot without asking the user to find a file.
+        let candidates = [fileURL, recoveryURL]
+        for candidate in candidates {
+            if let data = try? Data(contentsOf: candidate),
+               let snapshot = try? JSONDecoder().decode(LibrarySnapshot.self, from: data) {
+                sources = snapshot.sources
+                assets = snapshot.assets
+                if candidate == recoveryURL {
+                    try? data.write(to: fileURL, options: .atomic)
+                    status = "Library recovered from automatic backup"
+                }
+                break
+            }
         }
     }
 
@@ -67,17 +79,23 @@ final class SluiceStore: ObservableObject {
     }
 
     func startCrawl(_ source: MediaSource) {
+        // Cancel the previous scan but keep every source and all discovered
+        // assets. The replacement scan starts only after the old task exits.
         task?.cancel()
         let previous = task
         isCrawling = true
         status = "Preparing to scan \(source.url.host ?? source.url.absoluteString)"
-        task = Task {
+        task = Task { [weak self] in
             await previous?.value
-            guard !Task.isCancelled else { return }
-            await crawler.crawl(source: source, pageLimit: 80, progress: { update in
-                await MainActor.run { self.status = update.status }
+            guard let self, !Task.isCancelled else { return }
+            await self.crawler.crawl(source: source, pageLimit: 80, progress: { update in
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.status = update.status
+                }
             }, batch: { batch in
                 await MainActor.run {
+                    guard !Task.isCancelled else { return }
                     let known = Set(self.assets.map(\.id))
                     let additions = batch.filter { !known.contains($0.id) }
                     if !additions.isEmpty {
@@ -98,8 +116,9 @@ final class SluiceStore: ObservableObject {
 
     func stop() {
         task?.cancel()
+        task = nil
         isCrawling = false
-        status = "Stopped"
+        status = "Stopped · your sites and library are preserved"
     }
 
     func toggleFavourite(_ asset: MediaAsset) {
@@ -115,8 +134,10 @@ final class SluiceStore: ObservableObject {
     }
 
     private func persist() {
-        let snapshot = LibrarySnapshot(sources: sources, assets: assets)
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        guard let data = backupData() else { return }
+        // Two independent atomic copies: the primary library and a recovery
+        // snapshot. Both update on every change, including each crawl batch.
+        try? data.write(to: recoveryURL, options: .atomic)
         try? data.write(to: fileURL, options: .atomic)
     }
 }
