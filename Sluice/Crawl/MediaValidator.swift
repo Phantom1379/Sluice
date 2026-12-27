@@ -49,7 +49,7 @@ struct MediaValidator {
         if let matched = Self.rules[mime] {
             rule = matched
         } else if mime == "application/octet-stream" || mime == "binary/octet-stream",
-                  let inferred = inferRule(from: url) {
+                  let inferred = inferRule(from: url, data: data) {
             rule = inferred
         } else {
             return nil
