@@ -176,9 +176,11 @@ actor MediaCrawler {
         // fully-qualified community name first, then the local slug for
         // instances that accept that shorter form.
         var postViews: [[String: Any]] = []
-        for communityName in ["\(slug)@\(host)", slug] {
+        var selectedCommunityName = "\(slug)@\(host)"
+        for communityName in [selectedCommunityName, slug] {
             if let firstPage = await fetchPieFedPosts(host: host, communityName: communityName, page: 1) {
                 postViews = firstPage
+                selectedCommunityName = communityName
                 if !postViews.isEmpty { break }
             }
         }
@@ -191,7 +193,7 @@ actor MediaCrawler {
                 let views: [[String: Any]]
                 if page == 1 {
                     views = postViews
-                } else if let next = await fetchPieFedPosts(host: host, communityName: "\(slug)@\(host)", page: page) {
+                } else if let next = await fetchPieFedPosts(host: host, communityName: selectedCommunityName, page: page) {
                     views = next
                 } else {
                     break
@@ -202,8 +204,8 @@ actor MediaCrawler {
                     let post = (view["post"] as? [String: Any])
                         ?? (view["post_view"] as? [String: Any])
                         ?? view
-                    let title = (post["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                        .nonEmpty ?? slug
+                    let rawTitle = (post["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let title = rawTitle.isEmpty ? slug : rawTitle
                     let extracted = pieFedMediaCandidates(from: post, title: title, pageURL: source.url)
                     for item in extracted where candidateKeys.insert(item.url.absoluteString).inserted {
                         candidates.append(item)
