@@ -27,7 +27,7 @@ final class RenderedPageHarvester {
 
         let ageGateScript = """
         (function() {
-          var rx = /^(enter|i am 18|i'm 18|18\\+|over 18|yes, i am|continue|agree|accept|confirm|proceed)/i;
+          var rx = /^(enter|i am 18|i'm 18|im 18|18\\+|18|over 18|yes, i am|yes i am|continue|agree|accept|confirm|proceed)/i;
           var nodes = document.querySelectorAll('button, a, input[type="button"], input[type="submit"]');
           var clicked = 0;
           for (var i = 0; i < nodes.length; i++) {
@@ -63,6 +63,11 @@ final class RenderedPageHarvester {
             if(el.currentSrc)values.push(el.currentSrc);
             if(el.srcset)values.push(el.srcset);
             if(el.currentSrc && el.currentSrc.length)values.push(el.currentSrc);
+            try {
+              var bg=getComputedStyle(el).backgroundImage;
+              var matches=bg.matchAll(/url\\(["']?(.*?)["']?\\)/g);
+              for(var m of matches)values.push(m[1]);
+            } catch(e) {}
           });
           document.querySelectorAll('video').forEach(function(v){
             if(v.currentSrc)values.push(v.currentSrc);
@@ -74,6 +79,12 @@ final class RenderedPageHarvester {
           return document.documentElement.outerHTML+'\\n'+values.join('\\n');
         })();
         """
+        // Match the original harvester's post-scroll settling window. Many
+        // galleries hydrate media after the initial document load and after
+        // lazy-loaded sections enter the viewport.
+        do { try await Task.sleep(for: .milliseconds(2200)) }
+        catch { webView.stopLoading(); return "" }
+
         let html = (try? await webView.evaluateJavaScript(script)) as? String ?? ""
         webView.stopLoading()
         return html
