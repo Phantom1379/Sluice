@@ -185,10 +185,6 @@ struct SluiceRootView: View {
                         Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
                             .foregroundStyle(.primary)
                     }
-                    Button { showBrowser = true } label: {
-                        Image(systemName: "safari").font(.system(size: 22, weight: .regular))
-                            .foregroundStyle(.primary)
-                    }
                     Button { tab = 1 } label: {
                         Image(systemName: "heart").font(.system(size: 22, weight: .regular))
                             .foregroundStyle(.primary)
@@ -222,11 +218,6 @@ struct SluiceRootView: View {
             railButton(0, symbol: "house.fill")
             railButton(1, symbol: "heart")
             railButton(2, symbol: "globe")
-            Button { showBrowser = true } label: {
-                Image(systemName: "safari").font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(SluiceStyle.muted).frame(width: 48, height: 46)
-            }
-            .buttonStyle(.plain)
             railButton(3, symbol: "gearshape")
             Spacer(minLength: 8)
             Button { showAdd = true } label: {
@@ -358,10 +349,6 @@ struct SluiceRootView: View {
 
     private var feedToolbar: some View {
         HStack(spacing: 8) {
-            Button { showBrowser = true } label: {
-                Image(systemName: "safari").font(.system(size: 17, weight: .medium)).foregroundStyle(.primary)
-                    .frame(width: 40, height: 40).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-            }
             if isWideLayout {
                 HStack(spacing: 4) {
                     spaceButton(.safe)
@@ -394,6 +381,11 @@ struct SluiceRootView: View {
                 .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
         }
         .padding(.horizontal, 17).padding(.top, 20).padding(.bottom, 14)
+    }
+
+    private var scanNeedsFallback: Bool {
+        let value = store.status.lowercased()
+        return value.contains("no verified media") || value.contains("could not read") || value.contains("scan failed")
     }
 
     private var displayedAssets: [MediaAsset] {
@@ -450,6 +442,13 @@ struct SluiceRootView: View {
                     .foregroundStyle(.black).padding(.horizontal, 18).padding(.vertical, 11)
                     .background(SluiceStyle.accent, in: Capsule())
             }.padding(.top, 4)
+            if scanNeedsFallback {
+                Button { showBrowser = true } label: {
+                    Label("Try manual browser fallback", systemImage: "safari")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SluiceStyle.accent)
+                }.padding(.top, 2)
+            }
         }
         .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -485,9 +484,17 @@ struct SluiceRootView: View {
         .scrollContentBackground(.hidden)
         .background(SluiceStyle.background)
         .overlay(alignment: .topTrailing) {
-            Button { showAdd = true } label: {
-                Label("Add site", systemImage: "plus").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SluiceStyle.accent).padding()
+            VStack(alignment: .trailing, spacing: 4) {
+                Button { showAdd = true } label: {
+                    Label("Add site", systemImage: "plus").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SluiceStyle.accent).padding(.horizontal, 12).padding(.top, 12)
+                }
+                if scanNeedsFallback {
+                    Button { showBrowser = true } label: {
+                        Text("Manual fallback").font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(SluiceStyle.muted).padding(.horizontal, 12)
+                    }
+                }
             }
         }
     }
