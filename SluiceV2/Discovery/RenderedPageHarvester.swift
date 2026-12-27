@@ -19,7 +19,8 @@ final class RenderedPageHarvester {
         // a JavaScript-heavy page gets time to finish its initial navigation.
         for _ in 0..<120 {
             if Task.isCancelled { webView.stopLoading(); return "" }
-            if !webView.isLoading { break }
+            let readyState = (try? await webView.evaluateJavaScript("document.readyState")) as? String
+            if !webView.isLoading && webView.url != nil && readyState == "complete" { break }
             do { try await Task.sleep(for: .milliseconds(250)) }
             catch { webView.stopLoading(); return "" }
         }
