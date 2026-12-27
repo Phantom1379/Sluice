@@ -27,11 +27,14 @@ actor MediaCrawler {
             pageCount += 1
             await progress(CrawlUpdate(status: "Opening \(page.host ?? page.absoluteString) · page \(pageCount)", pages: pageCount, found: discovered.count))
 
-            // Always attempt a browser-rendered read. Many sites reject URLSession,
-            // require JavaScript, or only expose media after client-side rendering.
+            // Prefer a normal HTTP read. Only open WebKit when the server blocks
+            // the request or the returned document contains no extractable media.
+            // This avoids the old fixed 10-second browser delay on every page.
             let directHTML = await fetchHTML(page)
+            if Task.isCancelled { break }
+            let directCandidates = directHTML.map { extractor.extract(from: $0, pageURL: page) } ?? []
             let renderedHTML: String
-            if pageCount <= 8 && !Task.isCancelled {
+            if pageCount <= 12 && directCandidates.isEmpty && !Task.isCancelled {
                 renderedHTML = await RenderedPageHarvester.shared.harvest(page)
             } else {
                 renderedHTML = ""
