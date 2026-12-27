@@ -737,6 +737,11 @@ private struct MediaDetailView: View {
             VStack(spacing: 12) {
                 if asset.kind == .video {
                     VideoPlayer(player: AVPlayer(url: asset.url)).aspectRatio(contentMode: .fit)
+                    if !["mp4", "m4v", "mov", "m3u8", "3gp", "3g2"].contains(asset.url.pathExtension.lowercased()) {
+                        Text("This video container may not play natively on iOS. Download the original file to open it in a compatible player.")
+                            .font(.caption).foregroundStyle(SluiceStyle.muted)
+                            .multilineTextAlignment(.center).padding(.horizontal)
+                    }
                 } else if asset.kind == .gif || ["apng", "webp"].contains(asset.url.pathExtension.lowercased()) {
                     AnimatedGIFView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if asset.url.pathExtension.lowercased() == "svg" {
