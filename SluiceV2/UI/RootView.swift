@@ -20,8 +20,7 @@ struct SluiceRootView: View {
     @State private var showAdultConsent = false
     @State private var showAdd = false
     @State private var isGrid = false
-    @State private var usesControlRail = false
-    @State private var viewportWidth: CGFloat = 390
+        @State private var viewportWidth: CGFloat = 390
     @State private var backupDocument = SluiceBackupDocument()
     @State private var showBackupExporter = false
     @State private var showBackupImporter = false
@@ -30,39 +29,50 @@ struct SluiceRootView: View {
     @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
     @AppStorage("sluice.compactFeed") private var compactFeed = false
     @AppStorage("sluice.appearance") private var appearance = "dark"
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760
-            let outerLayout = geometry.size.width >= 350 && geometry.size.width < 760
+            let wide = horizontalSizeClass == .regular
+            let outerLayout = !wide
+            let fold = activeFold(in: geometry)
             VStack(spacing: 0) {
-                if outerLayout {
+                if let fold,
+                   fold.minX > 180,
+                   geometry.size.width - fold.maxX > 180 {
+                    // In the half-open pose, keep the navigation and working
+                    // canvas on opposite sides of the physical fold.
+                    HStack(spacing: 0) {
+                        sidebar.frame(width: fold.minX)
+                        Color.clear.frame(width: fold.width)
+                        VStack(spacing: 0) {
+                            header
+                            mainContent
+                        }
+                        .frame(width: max(0, geometry.size.width - fold.maxX),
+                               maxHeight: .infinity)
+                    }
+                } else if outerLayout {
                     HStack(spacing: 0) {
                         VStack(spacing: 0) {
                             header
                             mainContent
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        controlRail
-                            .frame(width: 66)
+                        controlRail.frame(width: 66)
                     }
                 } else {
                     header
-                    if wide {
-                        HStack(spacing: 0) {
-                            sidebar.frame(width: 210)
-                            Rectangle().fill(SluiceStyle.line).frame(width: 1)
-                            mainContent
-                        }
-                    } else {
+                    HStack(spacing: 0) {
+                        sidebar.frame(width: min(max(geometry.size.width * 0.23, 210), 280))
+                        Rectangle().fill(SluiceStyle.line).frame(width: 1)
                         mainContent
-                        bottomBar
                     }
                 }
             }
             .background(SluiceStyle.background.ignoresSafeArea())
-            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid; usesControlRail = geometry.size.width >= 350 && geometry.size.width < 760 }
-            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue; usesControlRail = newValue >= 350 && newValue < 760 }
+            .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid }
+            .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
                 MediaDetailView(asset: asset).environmentObject(store)
@@ -116,23 +126,25 @@ struct SluiceRootView: View {
                         .tracking(-1.2)
                 }
                 Spacer()
-                Button { showAdd = true } label: {
-                    Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
-                        .foregroundStyle(.primary)
-                }
-                Button { tab = 1 } label: {
-                    Image(systemName: "heart").font(.system(size: 22, weight: .regular))
-                        .foregroundStyle(.primary)
-                }
-                if store.isCrawling {
-                    Button { store.stop() } label: {
-                        Image(systemName: "stop.circle.fill").font(.system(size: 22))
-                            .foregroundStyle(.orange)
+                if horizontalSizeClass == .regular {
+                    Button { showAdd = true } label: {
+                        Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
+                            .foregroundStyle(.primary)
+                    }
+                    Button { tab = 1 } label: {
+                        Image(systemName: "heart").font(.system(size: 22, weight: .regular))
+                            .foregroundStyle(.primary)
+                    }
+                    if store.isCrawling {
+                        Button { store.stop() } label: {
+                            Image(systemName: "stop.circle.fill").font(.system(size: 22))
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
             }
-            // Keep this switch visible on both the outer and inner displays.
-            spacePicker
+            // Compact layouts keep collection switching in the side rail.
+            if horizontalSizeClass == .regular { spacePicker }
         }
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 11)
         .background(SluiceStyle.background)
@@ -283,7 +295,7 @@ struct SluiceRootView: View {
 
     private var feedToolbar: some View {
         HStack(spacing: 8) {
-            if !usesControlRail {
+            if horizontalSizeClass == .regular {
                 HStack(spacing: 4) {
                     spaceButton(.safe)
                     spaceButton(.adult)
@@ -328,7 +340,18 @@ struct SluiceRootView: View {
     }
 
     private var gridCellHeight: CGFloat {
-        min(max(viewportWidth / 3 * 1.28, 105), 230)
+        min(max(viewportWidth / CGFloat(gridColumnCount) * 1.28, 105), 230)
+    }
+
+    private var gridColumnCount: Int {
+        max(3, min(6, Int(viewportWidth / 210)))
+    }
+
+    private func activeFold(in geometry: GeometryProxy) -> CGRect? {
+        if #available(iOS 27.1, *) {
+            return geometry.reservedRegions(kind: .division).first(where: \.isActive)?.frame
+        }
+        return nil
     }
 
     private var mediaFeed: some View {
@@ -342,7 +365,7 @@ struct SluiceRootView: View {
     }
 
     private var mediaGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3)], spacing: 3) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: gridColumnCount), spacing: 3) {
             ForEach(displayedAssets) { asset in
                 Button { store.selectedAsset = asset } label: {
                     MediaGridCell(asset: asset, height: gridCellHeight)
