@@ -36,19 +36,19 @@ struct MediaValidator {
             "image/png", "image/jpeg", "image/pjpeg", "image/webp", "image/avif",
             "image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence",
             "image/tiff", "image/bmp", "image/x-ms-bmp", "image/svg+xml",
-            "image/x-icon", "image/vnd.microsoft.icon", "image/jxl"
+            "image/x-icon", "image/vnd.microsoft.icon", "image/jxl", "image/jp2"
         ]
         let imageExtensions: Set<String> = [
             "png", "jpg", "jpeg", "jpe", "jfif", "webp", "avif", "heic", "heif",
-            "tif", "tiff", "bmp", "svg", "ico", "cur", "jxl"
+            "tif", "tiff", "bmp", "svg", "ico", "cur", "jxl", "jp2", "j2k", "jpf", "jpx", "jpm", "mj2", "dng", "cr2", "nef", "arw", "raf", "rw2", "orf", "pef"
         ]
-        if gifTypes.contains(mime) || ext == "gif" || ext == "apng" { return .gif }
+        if gifTypes.contains(mime) || mime == "image/apng" || ext == "gif" || ext == "apng" { return .gif }
         if mime.hasPrefix("image/") || imageMimes.contains(mime) || imageExtensions.contains(ext) { return .image }
 
         let videoMimes: Set<String> = [
             "video/mp4", "video/quicktime", "video/x-m4v", "video/webm",
             "video/3gpp", "video/3gpp2", "video/mpeg", "video/mp2t",
-            "video/x-msvideo", "video/x-matroska", "video/ogg",
+            "video/x-msvideo", "video/x-matroska", "video/ogg", "video/x-flv", "video/x-ms-wmv", "video/x-ms-asf", "application/vnd.rn-realmedia",
             "application/vnd.apple.mpegurl", "application/x-mpegurl",
             "application/mpegurl", "application/dash+xml"
         ]
