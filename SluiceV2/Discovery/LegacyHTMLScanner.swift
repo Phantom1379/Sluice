@@ -67,19 +67,52 @@ struct LegacyHTMLScanner {
 
     func paginationLinks(in html: String, pageURL: URL, limit: Int = 30) -> [URL] {
         let normalized = html.replacingOccurrences(of: "&amp;", with: "&")
-        let pattern = #"<(?:link|a)\b[^>]*rel\s*=\s*["']next["'][^>]*href\s*=\s*["']([^"']{1,2000})["']"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
         let ns = normalized as NSString
-        let matches = regex.matches(in: normalized, range: NSRange(location: 0, length: ns.length))
+        let range = NSRange(location: 0, length: ns.length)
+        let nextPattern = #"<(?:link|a)\b[^>]*rel\s*=\s*["']next["'][^>]*href\s*=\s*["']([^"']{1,2000})["']"#
+        let anchorPattern = #"<a\b[^>]*href\s*=\s*["']([^"']{1,2000})["']"#
+        let pagePattern = #"[?&](?:page|p)=(\d{1,4})(?:[&]|$)|/page/(\d{1,4})(?:[/?]|$)"#
+        var output: [URL] = []
         var seen = Set<String>()
-        return matches.compactMap { match in
-            guard match.numberOfRanges > 1 else { return nil }
-            let raw = ns.substring(with: match.range(at: 1))
-            guard let url = URL(string: raw, relativeTo: pageURL)?.absoluteURL,
-                  url.host?.lowercased() == pageURL.host?.lowercased(),
-                  isPage(url), seen.insert(url.absoluteString).inserted else { return nil }
-            return url
-        }.prefix(limit).map { $0 }
+
+        if let regex = try? NSRegularExpression(pattern: nextPattern, options: [.caseInsensitive]) {
+            for match in regex.matches(in: normalized, range: range) where match.numberOfRanges > 1 {
+                let raw = ns.substring(with: match.range(at: 1))
+                if let url = URL(string: raw, relativeTo: pageURL)?.absoluteURL,
+                   url.host?.lowercased() == pageURL.host?.lowercased(),
+                   isPage(url), seen.insert(url.absoluteString).inserted {
+                    output.append(url)
+                }
+            }
+        }
+
+        if let anchors = try? NSRegularExpression(pattern: anchorPattern, options: [.caseInsensitive]),
+           let pageNumbers = try? NSRegularExpression(pattern: pagePattern, options: [.caseInsensitive]) {
+            var numbered: [(Int, URL)] = []
+            for match in anchors.matches(in: normalized, range: range) where match.numberOfRanges > 1 {
+                let raw = ns.substring(with: match.range(at: 1))
+                let rawNS = raw as NSString
+                guard let numberMatch = pageNumbers.firstMatch(in: raw, range: NSRange(location: 0, length: rawNS.length)),
+                      let url = URL(string: raw, relativeTo: pageURL)?.absoluteURL,
+                      url.host?.lowercased() == pageURL.host?.lowercased(), isPage(url) else { continue }
+                var pageNumber: Int?
+                for index in 1..<numberMatch.numberOfRanges where numberMatch.range(at: index).location != NSNotFound {
+                    pageNumber = Int(rawNS.substring(with: numberMatch.range(at: index)))
+                    break
+                }
+                if let pageNumber { numbered.append((pageNumber, url)) }
+            }
+            let maxSeen = numbered.map(\.0).max() ?? 1
+            if maxSeen >= 2 {
+                for number in 2...min(maxSeen, limit + 1) {
+                    if let url = numbered.first(where: { $0.0 == number })?.1,
+                       seen.insert(url.absoluteString).inserted {
+                        output.append(url)
+                    }
+                }
+            }
+        }
+        return Array(output.prefix(limit))
     }
 
     private func isPage(_ url: URL) -> Bool {
