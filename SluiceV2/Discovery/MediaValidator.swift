@@ -67,21 +67,50 @@ struct MediaValidator {
     }
 
     private func classifySignature(_ data: Data) -> MediaKind? {
-        let b = [UInt8](data.prefix(32))
-        if b.starts(with: [0x47, 0x49, 0x46, 0x38]) { return .gif }
-        if b.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return .image }
-        if b.starts(with: [0xFF, 0xD8, 0xFF]) { return .image }
-        if b.count >= 12 && String(bytes: b[8..<12], encoding: .ascii) == "WEBP" { return .image }
-        if b.count >= 12 && String(bytes: b[4..<8], encoding: .ascii) == "ftyp" { return .video }
-        if b.starts(with: [0x42, 0x4D]) || b.starts(with: [0x49, 0x49, 0x2A, 0x00]) ||
-            b.starts(with: [0x4D, 0x4D, 0x00, 0x2A]) { return .image }
-        if b.count >= 4 && b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x01 && b[3] == 0x00 { return .image }
+        let bytes = [UInt8](data)
+        let prefix = Array(bytes.prefix(64))
+        if prefix.starts(with: [0x47, 0x49, 0x46, 0x38]) { return .gif }
+        if prefix.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+            return containsASCII("acTL", in: bytes) ? .gif : .image
+        }
+        if prefix.starts(with: [0xFF, 0xD8, 0xFF]) { return .image }
+        if prefix.count >= 12 && String(bytes: prefix[8..<12], encoding: .ascii) == "WEBP" {
+            return containsASCII("ANIM", in: bytes) ? .gif : .image
+        }
+        if prefix.starts(with: [0x42, 0x4D]) ||
+            prefix.starts(with: [0x49, 0x49, 0x2A, 0x00]) ||
+            prefix.starts(with: [0x4D, 0x4D, 0x00, 0x2A]) { return .image }
+        if prefix.count >= 12 && prefix[4..<12].elementsEqual([0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A]) { return .image }
+        if prefix.starts(with: [0xFF, 0x0A]) ||
+            (prefix.count >= 12 && prefix[4..<12].elementsEqual([0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A])) { return .image }
+        // AVIF/HEIF and video share ISO-BMFF; inspect the major brand.
+        if prefix.count >= 12 && String(bytes: prefix[4..<8], encoding: .ascii) == "ftyp" {
+            let brand = String(bytes: prefix[8..<12], encoding: .ascii)?.lowercased() ?? ""
+            if ["avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1"].contains(brand) {
+                return brand == "avis" || brand == "msf1" ? .gif : .image
+            }
+            return .video
+        }
+        if prefix.count >= 4 && prefix[0] == 0x00 && prefix[1] == 0x00 && prefix[2] == 0x01 && prefix[3] == 0x00 { return .image }
+        let text = String(decoding: bytes.prefix(4096), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if text.hasPrefix("<svg") || (text.hasPrefix("<?xml") && text.contains("<svg")) { return .image }
+        if text.hasPrefix("#extm3u") || text.contains("<mpd") { return .video }
         return nil
+    }
+
+    private func containsASCII(_ needle: String, in bytes: [UInt8]) -> Bool {
+        let target = Array(needle.utf8)
+        guard bytes.count >= target.count else { return false }
+        for index in 0...(bytes.count - target.count) {
+            if bytes[index..<(index + target.count)].elementsEqual(target) { return true }
+        }
+        return false
     }
 
     private func applyHeaders(to request: inout URLRequest, referer: URL) {
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer")
-        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.setValue("image/avif,image/webp,image/apng,image/svg+xml,image/*,video/*,application/vnd.apple.mpegurl,application/dash+xml,*/*;q=0.8", forHTTPHeaderField: "Accept")
     }
 }
