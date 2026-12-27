@@ -130,7 +130,7 @@ actor MediaCrawler {
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
               data.count < 15_000_000,
-              let mime = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased(),
+              (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased() as String,
               mime.contains("text/html") || mime.contains("application/xhtml+xml") || mime.isEmpty else { return nil }
         return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
