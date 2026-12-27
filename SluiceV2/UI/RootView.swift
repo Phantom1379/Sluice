@@ -19,6 +19,7 @@ struct SluiceRootView: View {
     @State private var tab = 0
     @State private var showAdultConsent = false
     @State private var showAdd = false
+    @State private var showBrowser = false
     @State private var isGrid = false
     @State private var viewportWidth: CGFloat = 390
     @State private var backupDocument = SluiceBackupDocument()
@@ -89,6 +90,9 @@ struct SluiceRootView: View {
             .sheet(isPresented: $showAdd) {
                 addSheet.presentationDetents([.medium])
             }
+            .sheet(isPresented: $showBrowser) {
+                SluiceBrowserView().environmentObject(store)
+            }
             .alert("Enter the adult area?", isPresented: $showAdultConsent) {
                 Button("Cancel", role: .cancel) {}
                 Button("I am 18 or older") {
@@ -150,6 +154,10 @@ struct SluiceRootView: View {
                         Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
                             .foregroundStyle(.primary)
                     }
+                    Button { showBrowser = true } label: {
+                        Image(systemName: "safari").font(.system(size: 22, weight: .regular))
+                            .foregroundStyle(.primary)
+                    }
                     Button { tab = 1 } label: {
                         Image(systemName: "heart").font(.system(size: 22, weight: .regular))
                             .foregroundStyle(.primary)
@@ -183,6 +191,11 @@ struct SluiceRootView: View {
             railButton(0, symbol: "house.fill")
             railButton(1, symbol: "heart")
             railButton(2, symbol: "globe")
+            Button { showBrowser = true } label: {
+                Image(systemName: "safari").font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(SluiceStyle.muted).frame(width: 48, height: 46)
+            }
+            .buttonStyle(.plain)
             railButton(3, symbol: "gearshape")
             Spacer(minLength: 8)
             Button { showAdd = true } label: {
@@ -314,6 +327,10 @@ struct SluiceRootView: View {
 
     private var feedToolbar: some View {
         HStack(spacing: 8) {
+            Button { showBrowser = true } label: {
+                Image(systemName: "safari").font(.system(size: 17, weight: .medium)).foregroundStyle(.primary)
+                    .frame(width: 40, height: 40).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            }
             if horizontalSizeClass == .regular {
                 HStack(spacing: 4) {
                     spaceButton(.safe)
