@@ -44,7 +44,9 @@ actor MediaCrawler {
                 continue
             }
 
-            let pageCandidates = extractor.extract(from: html, pageURL: page)\n            let apiCandidates = pageCount == 1 ? await fetchPieFedMedia(page) : []\n            let candidates = pageCandidates + apiCandidates
+            let pageCandidates = extractor.extract(from: html, pageURL: page)
+            let apiCandidates = pageCount == 1 ? await fetchPieFedMedia(page) : []
+            let candidates = pageCandidates + apiCandidates
             var fresh: [MediaAsset] = []
             var pageSeen = Set<String>()
             for candidate in candidates {
