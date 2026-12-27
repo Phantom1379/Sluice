@@ -9,25 +9,48 @@ final class RenderedPageHarvester {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.allowsInlineMediaPlayback = true
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 900, height: 1200), configuration: configuration)
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1024, height: 1400), configuration: configuration)
         webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1"
-        webView.load(URLRequest(url: url))
-        try? await Task.sleep(for: .seconds(7))
-        for step in 1...5 {
-            _ = try? await webView.evaluateJavaScript("window.scrollTo(0, document.body.scrollHeight * \(step) / 5)")
-            try? await Task.sleep(for: .milliseconds(500))
+        webView.load(URLRequest(url: url, timeoutInterval: 30))
+
+        // Wait for WebKit's real navigation state instead of assuming a fixed
+        // seven-second delay. A page that loads quickly is harvested quickly;
+        // a JavaScript-heavy page gets time to finish its initial navigation.
+        for _ in 0..<120 {
+            if Task.isCancelled { webView.stopLoading(); return "" }
+            if !webView.isLoading { break }
+            do { try await Task.sleep(for: .milliseconds(250)) }
+            catch { webView.stopLoading(); return "" }
         }
+
+        // Let deferred scripts and lazy image loaders run, then traverse the
+        // document to trigger below-the-fold media.
+        for step in 0...4 {
+            if Task.isCancelled { webView.stopLoading(); return "" }
+            _ = try? await webView.evaluateJavaScript("window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) * \(step) / 4)")
+            do { try await Task.sleep(for: .milliseconds(450)) }
+            catch { webView.stopLoading(); return "" }
+        }
+
         let script = """
         (function(){
           var values=[];
-          var attrs=['src','href','data-src','data-original','data-lazy-src','data-full','data-video','data-mp4','data-gif','poster'];
+          var attrs=['src','href','data-src','data-original','data-lazy-src','data-lazy','data-full','data-large','data-large-file','data-image','data-video','data-mp4','data-gif','data-poster','poster','srcset','data-srcset','content'];
           document.querySelectorAll('*').forEach(function(el){
             attrs.forEach(function(a){var v=el.getAttribute(a);if(v)values.push(v);});
             if(el.src)values.push(el.src);
             if(el.currentSrc)values.push(el.currentSrc);
             if(el.srcset)values.push(el.srcset);
+            if(el.currentSrc && el.currentSrc.length)values.push(el.currentSrc);
+          });
+          document.querySelectorAll('video').forEach(function(v){
+            if(v.currentSrc)values.push(v.currentSrc);
+            if(v.poster)values.push(v.poster);
+            v.querySelectorAll('source').forEach(function(s){if(s.src)values.push(s.src);});
           });
           try{performance.getEntriesByType('resource').forEach(function(e){values.push(e.name);});}catch(e){}
+          try{document.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){values.push(s.textContent);});}catch(e){}
           return document.documentElement.outerHTML+'\\n'+values.join('\\n');
         })();
         """
