@@ -30,7 +30,7 @@ struct MediaExtractor {
         let ns = normalizedHTML as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
 
-        for match in tagRegex.matches(in: html, range: fullRange) {
+        for match in tagRegex.matches(in: normalizedHTML, range: fullRange) {
             let tag = ns.substring(with: match.range)
             let title = capture(#"(?:alt|title|aria-label)\s*=\s*["']([^"']{1,240})["']"#, in: tag) ?? pageURL.host ?? "Media"
             for name in attributeNames {
@@ -50,7 +50,7 @@ struct MediaExtractor {
 
         let barePattern = #"(?:(?:https?:)?//[^\s"'<>\\]+|/[^\s"'<>\\]+)"#
         if let regex = try? NSRegularExpression(pattern: barePattern, options: [.caseInsensitive]) {
-            for match in regex.matches(in: html, range: fullRange) {
+            for match in regex.matches(in: normalizedHTML, range: fullRange) {
                 let raw = ns.substring(with: match.range)
                 guard let url = resolve(raw, relativeTo: pageURL), isMediaLike(url) else { continue }
                 results[url.absoluteString] = results[url.absoluteString] ?? MediaCandidate(url: url, title: pageURL.host ?? "Media")
