@@ -27,19 +27,17 @@ actor MediaCrawler {
             pageCount += 1
             await progress(CrawlUpdate(status: "Opening \(page.host ?? page.absoluteString) · page \(pageCount)", pages: pageCount, found: discovered.count))
 
-            // Prefer a normal HTTP read. Only open WebKit when the server blocks
-            // the request or the returned document contains no extractable media.
-            // This avoids the old fixed 10-second browser delay on every page.
+            // Fetch source HTML and a WebKit-rendered DOM for the first pages.
+            // A non-empty HTTP response may only be a shell, gate, placeholder
+            // thumbnails, or pre-hydration HTML rather than the actual gallery.
             let directHTML = await fetchHTML(page)
             if Task.isCancelled { break }
-            let directCandidates = directHTML.map { extractor.extract(from: $0, pageURL: page) } ?? []
             let renderedHTML: String
-            if pageCount <= 12 && directCandidates.isEmpty && !Task.isCancelled {
+            if pageCount <= 12 && !Task.isCancelled {
                 renderedHTML = await RenderedPageHarvester.shared.harvest(page)
             } else {
                 renderedHTML = ""
             }
-            if Task.isCancelled { break }
             let html = [directHTML, renderedHTML].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
             guard !html.isEmpty else {
                 await progress(CrawlUpdate(status: "Could not read page \(pageCount) · trying linked pages", pages: pageCount, found: discovered.count))
@@ -71,7 +69,7 @@ actor MediaCrawler {
             }
             await progress(CrawlUpdate(status: "Scanned \(pageCount) pages · \(discovered.count) media found", pages: pageCount, found: discovered.count))
         }
-        let finalStatus = Task.isCancelled ? "Scan stopped · \(discovered.count) media found" : "Finished · \(discovered.count) media found"
+        let finalStatus = Task.isCancelled ? "Scan stopped · \(discovered.count) media found" : (discovered.isEmpty ? "Finished · no verified media found; site kept for retry" : "Finished · \(discovered.count) media found")
         await progress(CrawlUpdate(status: finalStatus, pages: pageCount, found: discovered.count))
     }
 
