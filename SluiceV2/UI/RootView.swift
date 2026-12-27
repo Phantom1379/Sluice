@@ -17,6 +17,8 @@ struct SluiceRootView: View {
     @State private var showAdultConsent = false
     @State private var showAdd = false
     @State private var isGrid = false
+    @AppStorage("sluice.defaultGrid") private var defaultGrid = false
+    @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
     @State private var viewportWidth: CGFloat = 390
     @AppStorage("sluice.defaultGrid") private var defaultGrid = false
     @AppStorage("sluice.showSourceStories") private var showSourceStories = true
@@ -72,6 +74,7 @@ struct SluiceRootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear { isGrid = defaultGrid }
     }
 
     private var header: some View {
@@ -382,90 +385,73 @@ struct SluiceRootView: View {
     private var settingsView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Settings").font(.system(size: 26, weight: .bold, design: .rounded))
-                    Text("Changes are saved automatically on this device.")
-                        .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
-                }
-                settingsSection("FEED & DISPLAY") {
-                    settingsToggle("Open in grid view", detail: "Use the three-column library layout by default.", icon: "square.grid.2x2", value: $defaultGrid)
-                    settingsDivider
-                    settingsToggle("Show website stories", detail: "Show quick-rescan website circles above your feed.", icon: "circle.dashed", value: $showSourceStories)
-                    settingsDivider
-                    settingsToggle("Compact feed cards", detail: "Reduce the height of media previews while scrolling.", icon: "rectangle.compress.vertical", value: $compactFeed)
-                }
-                settingsSection("LIBRARY") {
-                    settingsRow("Local storage", detail: "Your sites, favourites and discovery history are saved on this device.", icon: "internaldrive")
-                    settingsDivider
-                    settingsRow("Cloud backup", detail: "Multi-drive backup and restore are not available yet.", icon: "icloud")
-                }
-                settingsSection("DISCOVERY") {
-                    settingsRow("Current status", detail: store.status, icon: "waveform.path")
-                    settingsDivider
-                    HStack(spacing: 12) {
-                        Image(systemName: "arrow.clockwise").font(.system(size: 17))
-                            .foregroundStyle(SluiceStyle.accent).frame(width: 38, height: 38)
-                            .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
+                Text("Settings").font(.system(size: 26, weight: .bold, design: .rounded))
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("PERSONALISATION").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
+                    Toggle(isOn: $defaultGrid) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Scan websites").font(.system(size: 13, weight: .semibold))
-                            Text("Rescan every site in the selected collection.").font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                            Text("Open in grid view").font(.system(size: 13, weight: .semibold))
+                            Text("Use the 3-column grid as your default library layout.")
+                                .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                        }
+                    }
+                    .tint(SluiceStyle.accent)
+                    .onChange(of: defaultGrid) { _, value in isGrid = value }
+                    Divider().overlay(SluiceStyle.line)
+                    Toggle(isOn: $showWebsiteShortcuts) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Website shortcuts").font(.system(size: 13, weight: .semibold))
+                            Text("Show your saved websites above the feed.")
+                                .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                        }
+                    }
+                    .tint(SluiceStyle.accent)
+                }
+                .padding(15)
+                .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("ADULT CONTENT").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
+                    HStack(spacing: 12) {
+                        Image(systemName: "lock.shield").font(.system(size: 17)).foregroundStyle(SluiceStyle.accent)
+                            .frame(width: 40, height: 40).background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("18+ access confirmation").font(.system(size: 13, weight: .semibold))
+                            Text(store.adultConsent ? "Confirmation currently accepted." : "You will be asked before entering NSFW.")
+                                .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
                         }
                         Spacer()
-                        Button("Scan") {
-                            let selected = store.sources.filter { $0.space == store.selectedSpace }
-                            for source in selected { store.startCrawl(source) }
-                        }
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.black).padding(.horizontal, 13).padding(.vertical, 8)
-                        .background(SluiceStyle.accent, in: Capsule())
+                        Button("Reset") { store.adultConsent = false }
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(SluiceStyle.accent)
                     }
                 }
-                Text("Sluice V2 · Settings are stored locally. Cloud backup is still in development.")
-                    .font(.system(size: 10)).foregroundStyle(SluiceStyle.muted)
-                    .padding(.top, 2)
+                .padding(15)
+                .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("LIBRARY").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
+                    HStack {
+                        Label("On-device storage", systemImage: "internaldrive")
+                            .font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Text("Active").font(.system(size: 11, weight: .medium)).foregroundStyle(SluiceStyle.accent)
+                    }
+                    Text("Your sources, discoveries and favourites are saved locally on this device. Cloud backup and multi-drive restore are not available in this build.")
+                        .font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+                }
+                .padding(15)
+                .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+
+                HStack {
+                    Text("Discovery status").font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    Text(store.status).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted).lineLimit(2)
+                }
+                .padding(15)
+                .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
             }.padding(18)
         }
-    }
-
-    private var settingsDivider: some View {
-        Rectangle().fill(SluiceStyle.line).frame(height: 0.5).padding(.leading, 52)
-    }
-
-    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.system(size: 10, weight: .bold)).tracking(1.1)
-                .foregroundStyle(SluiceStyle.muted).padding(.horizontal, 4).padding(.bottom, 8)
-            VStack(spacing: 0, content: content)
-                .padding(12).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-
-    private func settingsToggle(_ title: String, detail: String, icon: String, value: Binding<Bool>) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 17))
-                .foregroundStyle(SluiceStyle.accent).frame(width: 38, height: 38)
-                .background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Text(detail).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            Toggle(title, isOn: value).labelsHidden().tint(SluiceStyle.accent)
-        }.padding(.vertical, 7)
-    }
-
-    private func settingsRow(_ title: String, detail: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(SluiceStyle.accent)
-                .frame(width: 38, height: 38).background(SluiceStyle.background, in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Text(detail).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-        }.padding(.vertical, 7)
     }
 
     private var addSheet: some View {
