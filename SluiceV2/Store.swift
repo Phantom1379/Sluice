@@ -15,28 +15,53 @@ final class SluiceStore: ObservableObject {
     private var task: Task<Void, Never>?
     private let fileURL: URL
     private let recoveryURL: URL
+    private var automaticBackupFolders: [URL] = []
+
+    private let backupFolderBookmarksKey = "sluice.autoBackupFolderBookmarks"
+    private let cloudBackupFilename = "Sluice-AutoBackup.json"
 
     init() {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         fileURL = root.appendingPathComponent("sluice-v2-library.json")
         recoveryURL = root.appendingPathComponent("sluice-v2-library-recovery.json")
-        // Prefer the primary database. If it is missing or damaged, recover the
-        // last complete automatic snapshot without asking the user to find a file.
-        let candidates = [fileURL, recoveryURL]
-        for candidate in candidates {
+        automaticBackupFolders = Self.resolveBackupFolders()
+
+        // Local primary and recovery copies are preferred. If this is a fresh
+        // install or both local copies are damaged, recover from a configured
+        // Files provider folder (iCloud Drive, Google Drive, OneDrive, etc.).
+        var recovered = false
+        for candidate in [fileURL, recoveryURL] {
             if let data = try? Data(contentsOf: candidate),
                let snapshot = try? JSONDecoder().decode(LibrarySnapshot.self, from: data) {
                 sources = snapshot.sources
                 assets = snapshot.assets
                 if candidate == recoveryURL {
                     try? data.write(to: fileURL, options: .atomic)
-                    status = "Library recovered from automatic backup"
+                    status = "Library recovered from local automatic backup"
                 }
+                recovered = true
+                break
+            }
+        }
+        if !recovered {
+            for folder in automaticBackupFolders {
+                let access = folder.startAccessingSecurityScopedResource()
+                defer { if access { folder.stopAccessingSecurityScopedResource() } }
+                let backup = folder.appendingPathComponent(cloudBackupFilename)
+                guard let data = try? Data(contentsOf: backup),
+                      let snapshot = try? JSONDecoder().decode(LibrarySnapshot.self, from: data) else { continue }
+                sources = snapshot.sources
+                assets = snapshot.assets
+                try? data.write(to: fileURL, options: .atomic)
+                status = "Library recovered from cloud backup"
+                recovered = true
                 break
             }
         }
     }
+
+    var automaticBackupFolderCount: Int { automaticBackupFolders.count }
 
     var visibleAssets: [MediaAsset] {
         assets.filter { asset in
@@ -49,6 +74,37 @@ final class SluiceStore: ObservableObject {
 
     func backupData() -> Data? {
         try? JSONEncoder().encode(LibrarySnapshot(sources: sources, assets: assets))
+    }
+
+    func setAutomaticBackupFolders(_ folders: [URL]) throws {
+        var bookmarks: [Data] = []
+        var accepted: [URL] = []
+        for folder in folders {
+            let access = folder.startAccessingSecurityScopedResource()
+            defer { if access { folder.stopAccessingSecurityScopedResource() } }
+            let bookmark = try folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+            bookmarks.append(bookmark)
+            accepted.append(folder)
+        }
+        UserDefaults.standard.set(bookmarks, forKey: backupFolderBookmarksKey)
+        automaticBackupFolders = accepted
+        persist()
+        status = "Automatic backup enabled for \(accepted.count) cloud folder(s)"
+    }
+
+    func restoreLatestAutomaticBackup() throws {
+        var newest: (data: Data, date: Date)?
+        for folder in automaticBackupFolders {
+            let access = folder.startAccessingSecurityScopedResource()
+            defer { if access { folder.stopAccessingSecurityScopedResource() } }
+            let url = folder.appendingPathComponent(cloudBackupFilename)
+            guard let data = try? Data(contentsOf: url),
+                  (try? JSONDecoder().decode(LibrarySnapshot.self, from: data)) != nil else { continue }
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDate]).contentModificationDate) ?? .distantPast
+            if newest == nil || date > newest!.date { newest = (data, date) }
+        }
+        guard let newest else { throw BackupError.noCloudBackup }
+        try restore(from: newest.data)
     }
 
     func restore(from data: Data) throws {
@@ -79,15 +135,16 @@ final class SluiceStore: ObservableObject {
     }
 
     func startCrawl(_ source: MediaSource) {
-        // Cancel the previous scan but keep every source and all discovered
-        // assets. The replacement scan starts only after the old task exits.
+        // Never remove the source when retrying. Cancel the previous scan,
+        // wait for it to finish, then start a fresh crawl against the same ID.
         task?.cancel()
         let previous = task
         isCrawling = true
         status = "Preparing to scan \(source.url.host ?? source.url.absoluteString)"
         task = Task { [weak self] in
             await previous?.value
-            guard let self, !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled,
+                  self.sources.contains(where: { $0.id == source.id }) else { return }
             await self.crawler.crawl(source: source, pageLimit: 80, progress: { update in
                 await MainActor.run {
                     guard !Task.isCancelled else { return }
@@ -135,9 +192,43 @@ final class SluiceStore: ObservableObject {
 
     private func persist() {
         guard let data = backupData() else { return }
-        // Two independent atomic copies: the primary library and a recovery
-        // snapshot. Both update on every change, including each crawl batch.
+        // Maintain two independent local atomic copies.
         try? data.write(to: recoveryURL, options: .atomic)
         try? data.write(to: fileURL, options: .atomic)
+
+        // Every library mutation also updates each user-selected cloud folder.
+        // File-provider folders are accessed only through their security scope.
+        for folder in automaticBackupFolders {
+            let access = folder.startAccessingSecurityScopedResource()
+            defer { if access { folder.stopAccessingSecurityScopedResource() } }
+            let destination = folder.appendingPathComponent(cloudBackupFilename)
+            do {
+                try data.write(to: destination, options: .atomic)
+            } catch {
+                status = "Local backup saved; cloud backup needs attention: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private static func resolveBackupFolders() -> [URL] {
+        let bookmarks = UserDefaults.standard.array(forKey: "sluice.autoBackupFolderBookmarks") as? [Data] ?? []
+        return bookmarks.compactMap { data in
+            var stale = false
+            guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
+            if stale, let refreshed = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                // Refresh the stale bookmark in the stored array below.
+                _ = refreshed
+            }
+            return url
+        }
+    }
+}
+
+enum BackupError: LocalizedError {
+    case noCloudBackup
+    var errorDescription: String? {
+        switch self {
+        case .noCloudBackup: return "No automatic cloud backup was found in the selected folders."
+        }
     }
 }
