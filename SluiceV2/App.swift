@@ -8,7 +8,6 @@ struct SluiceV2App: App {
         WindowGroup {
             SluiceRootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
                 .tint(Color(red: 0.72, green: 0.94, blue: 0.30))
         }
     }
