@@ -134,15 +134,22 @@ struct DetailPanel: View {
 
     private var sheetHeader: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 13)).foregroundStyle(Theme.fg)
+            Button {
+                store.selected = nil
+                dismiss()
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.fg)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close media viewer")
             Spacer()
             Text(live.kind.tag).font(Theme.mono(9, .bold)).foregroundStyle(Theme.accent)
             Spacer()
             navButtons
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .frame(minHeight: 56)
     }
 
     private var metadata: some View {
@@ -176,13 +183,14 @@ struct DetailPanel: View {
                         busy = false
                     }
                 } label: {
-                    Text(busy ? "saving…" : (saved || live.isSaved ? "saved" : "photos"))
+                    Text(busy ? "Saving…" : (saved || live.isSaved ? "Saved to Photos" : "Save to Photos"))
                         .font(Theme.mono(11, .semibold)).foregroundStyle(Theme.bg)
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 6))
                         .accentGlow(8)
                 }
                 .disabled(busy)
+                .accessibilityLabel("Save media to Photos")
 
                 if live.kind.isVideo {
                     iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
@@ -197,6 +205,7 @@ struct DetailPanel: View {
                     }
                 }
                 .disabled(exporting)
+                .accessibilityLabel("Export media to Files or another app")
 
                 iconButton(copied ? "checkmark" : "link") {
                     UIPasteboard.general.string = live.remoteURL.absoluteString
