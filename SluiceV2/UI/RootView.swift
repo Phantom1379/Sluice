@@ -41,6 +41,7 @@ struct SluiceRootView: View {
             .background(SluiceStyle.background.ignoresSafeArea())
             .onAppear { viewportWidth = geometry.size.width; isGrid = defaultGrid }
             .onChange(of: geometry.size.width) { _, newValue in viewportWidth = newValue }
+            .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
                 MediaDetailView(asset: asset).environmentObject(store)
             }
@@ -222,6 +223,15 @@ struct SluiceRootView: View {
     private var displayedAssets: [MediaAsset] {
         let assets = tab == 1 ? store.visibleAssets.filter(\.isFavourite) : store.visibleAssets
         return assets
+    }
+
+    private var feedMediaHeight: CGFloat {
+        let scale = compactFeed ? 0.76 : 1.05
+        return min(max(viewportWidth * scale, 250), compactFeed ? 390 : 560)
+    }
+
+    private var gridCellHeight: CGFloat {
+        min(max(viewportWidth / 3 * 1.28, 105), 230)
     }
 
     private var mediaFeed: some View {
@@ -467,6 +477,7 @@ struct SluiceRootView: View {
 private struct MediaFeedPost: View {
     @EnvironmentObject private var store: SluiceStore
     let asset: MediaAsset
+    let maxMediaHeight: CGFloat
     @State private var showDownloadMessage = false
 
     private var sourceName: String {
@@ -495,7 +506,7 @@ private struct MediaFeedPost: View {
             Button { store.selectedAsset = asset } label: {
                 ZStack(alignment: .bottomTrailing) {
                     mediaPreview
-                        .frame(maxWidth: .infinity).frame(height: 390)
+                        .frame(maxWidth: .infinity).frame(height: maxMediaHeight)
                         .background(SluiceStyle.panel).clipped()
                     if asset.kind == .video {
                         Image(systemName: "play.fill").font(.system(size: 15, weight: .bold))
@@ -564,6 +575,7 @@ private struct MediaFeedPost: View {
 
 private struct MediaGridCell: View {
     let asset: MediaAsset
+    let height: CGFloat
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
@@ -579,7 +591,7 @@ private struct MediaGridCell: View {
                     }
                 }
             }
-            .frame(height: 145).frame(maxWidth: .infinity).clipped()
+            .frame(height: height).frame(maxWidth: .infinity).clipped()
             if asset.kind == .video || asset.kind == .gif {
                 Image(systemName: asset.kind == .video ? "play.fill" : "livephoto")
                     .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
