@@ -32,6 +32,7 @@ struct SluiceRootView: View {
     @AppStorage("sluice.compactFeed") private var compactFeed = false
     @AppStorage("sluice.appearance") private var appearance = "dark"
     @State private var isWideLayout = false
+    @State private var isInnerPortrait = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -70,6 +71,7 @@ struct SluiceRootView: View {
                 viewportWidth = max(280, width - (outerLayout ? 64 : (wideLayout ? sidebarWidth : 0)))
                 isGrid = defaultGrid
                 isWideLayout = wideLayout
+                isInnerPortrait = innerPortrait
             }
             .onChange(of: geometry.size.width) { _, newWidth in
                 let narrow = newWidth < 540
@@ -77,6 +79,7 @@ struct SluiceRootView: View {
                 let sidebarWidth = min(max(newWidth * 0.21, 180), 240)
                 viewportWidth = max(280, newWidth - (narrow ? 64 : (wide ? sidebarWidth : 0)))
                 isWideLayout = wide
+                isInnerPortrait = newWidth >= 540 && newWidth < 760
             }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
@@ -166,7 +169,7 @@ struct SluiceRootView: View {
                 }
             }
             // Compact layouts keep collection switching in the side rail.
-            if isWideLayout { spacePicker }
+            if isWideLayout || isInnerPortrait { spacePicker }
         }
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 11)
         .background(SluiceStyle.background)
