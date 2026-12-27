@@ -16,19 +16,12 @@ struct HTMLExtractor {
     static let motionExtensions: Set<String> = videoExtensions.union(gifExtensions)
     static let mediaExtensions: Set<String> = gifExtensions.union(imageExtensions).union(videoExtensions)
     static let textExtensions: Set<String> = ["svg", "txt", "pdf", "json", "xml", "css", "js", "html", "rss", "ico"]
-    static let chromeFragments = ["logo", "favicon", "sprite", "spinner", "placeholder", "1x1",
-                                  "avatar", "badge", "divider", "separator", "border", "shadow", "pattern"]
     static let genericSegments: Set<String> = ["img", "images", "image", "media", "static", "assets",
                                                "content", "uploads", "wp-content", "files", "cache",
                                                "photos", "pics", "gallery"]
-    static let knownHosts = ["giphy.com", "media.giphy.com", "imgur.com", "i.imgur.com", "tenor.com",
-                             "media.tenor.com", "external-preview.redd.it",
-                             "preview.redd.it", "i.redd.it", "gfycat.com", "media.discordapp.net",
-                             "[link removed]", "[link removed]", "[link removed]", "[link removed]"]
-
     private static let imgTag = try! NSRegularExpression(pattern: #"<(?:img|video)\b[^>]*>"#, options: [.caseInsensitive])
     private static let attributePattern = try! NSRegularExpression(
-        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
+        pattern: #"(?:src|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
     private static let srcsetPattern = try! NSRegularExpression(
         pattern: #"(?:srcset|data-srcset)\s*=\s*["']([^"']{8,2000})["']"#,
@@ -73,8 +66,6 @@ struct HTMLExtractor {
             let title = firstCapture(Self.titlePattern, in: block)
             let w = firstCapture(Self.widthPattern, in: block).flatMap(Int.init)
             let h = firstCapture(Self.heightPattern, in: block).flatMap(Int.init)
-            // Skip obvious tiny icons declared in HTML
-            if let w, let h, (w < 80 || h < 80) { continue }
             byURL[url] = candidate(url: url, title: title, width: w, height: h)
         }
 
@@ -208,15 +199,8 @@ struct HTMLExtractor {
 
     private func isCandidate(_ url: URL) -> Bool {
         guard url.scheme == "https" || url.scheme == "http" else { return false }
-        if AdFilter.isAdURL(url) { return false }
+        guard !AdFilter.isAdURL(url) else { return false }
         let ext = url.pathExtension.lowercased()
-        let path = url.path.lowercased()
-        if Self.textExtensions.contains(ext) { return false }
-        if Self.mediaExtensions.contains(ext) {
-            return !Self.chromeFragments.contains { path.contains($0) }
-        }
-        guard let host = url.host?.lowercased(),
-              Self.knownHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return false }
-        return !Self.chromeFragments.contains { path.contains($0) }
+        return !Self.textExtensions.contains(ext)
     }
 }

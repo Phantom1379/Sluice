@@ -32,24 +32,24 @@ struct LayoutMetrics: Equatable {
         isShortViewport = height < 700
         switch band {
         case .outer:
-            columns = 2; gutter = 4; showsSidebar = false
-            detailIsPanel = false; contentInset = 6
+            columns = 2; gutter = 6; showsSidebar = false
+            detailIsPanel = false; contentInset = 8
             sidebarWidth = 0; detailWidth = 0
         case .splitCompact:
-            columns = 2; gutter = 5; showsSidebar = false
-            detailIsPanel = false; contentInset = 6
+            columns = 2; gutter = 6; showsSidebar = false
+            detailIsPanel = false; contentInset = 8
             sidebarWidth = 0; detailWidth = 0
         case .innerPortrait:
-            columns = 3; gutter = 6; showsSidebar = true
-            detailIsPanel = false; contentInset = 8
+            columns = 4; gutter = 8; showsSidebar = true
+            detailIsPanel = false; contentInset = 12
             sidebarWidth = 185; detailWidth = 0
         case .innerLandscape:
-            columns = 3; gutter = 6; showsSidebar = true
-            detailIsPanel = true; contentInset = 8
+            columns = 5; gutter = 9; showsSidebar = true
+            detailIsPanel = true; contentInset = 14
             sidebarWidth = 205; detailWidth = 315
         case .wide:
-            columns = 4; gutter = 8; showsSidebar = true
-            detailIsPanel = true; contentInset = 10
+            columns = 6; gutter = 10; showsSidebar = true
+            detailIsPanel = true; contentInset = 16
             sidebarWidth = 230; detailWidth = 345
         }
     }

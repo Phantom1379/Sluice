@@ -1,39 +1,36 @@
 import SwiftUI
 
 enum Theme {
-    static let bg = Color(red: 0.043, green: 0.043, blue: 0.047)
-    static let bgElevated = Color(red: 0.063, green: 0.063, blue: 0.070)
-    static let fg = Color(red: 0.949, green: 0.941, blue: 0.922)
-    static let muted = Color(red: 0.560, green: 0.560, blue: 0.588)
-    static let faint = Color(red: 0.310, green: 0.310, blue: 0.335)
-    static let line = Color(red: 0.133, green: 0.133, blue: 0.145)
-    static let surface = Color(red: 0.078, green: 0.078, blue: 0.088)
-    static let accent = Color(red: 0.722, green: 0.945, blue: 0.290)
-    static let accentDeep = Color(red: 0.353, green: 0.690, blue: 0.294)
-    static let teal = Color(red: 0.243, green: 0.804, blue: 0.725)
-    static let danger = Color(red: 0.960, green: 0.380, blue: 0.360)
+    static let bg = Color(red: 0.055, green: 0.063, blue: 0.071)
+    static let bgElevated = Color(red: 0.078, green: 0.090, blue: 0.102)
+    static let fg = Color(red: 0.925, green: 0.941, blue: 0.945)
+    static let muted = Color(red: 0.600, green: 0.643, blue: 0.655)
+    static let faint = Color(red: 0.365, green: 0.408, blue: 0.424)
+    static let line = Color(red: 0.165, green: 0.196, blue: 0.208)
+    static let surface = Color(red: 0.086, green: 0.102, blue: 0.114)
+    static let accent = Color(red: 0.357, green: 0.780, blue: 0.737)
+    static let accentDeep = Color(red: 0.220, green: 0.545, blue: 0.522)
+    static let teal = Color(red: 0.467, green: 0.741, blue: 0.725)
+    static let danger = Color(red: 0.910, green: 0.420, blue: 0.404)
 
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        .system(size: size, weight: weight, design: .default)
     }
 
     static var accentGradient: LinearGradient {
-        LinearGradient(colors: [accent, teal],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [accent, teal], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     static var edgeGradient: LinearGradient {
-        LinearGradient(colors: [accent.opacity(0.65), line, line],
+        LinearGradient(colors: [line.opacity(0.35), line, line.opacity(0.35)],
                        startPoint: .leading, endPoint: .trailing)
     }
 }
 
 extension View {
     func monoLabel(_ size: CGFloat = 11) -> some View {
-        self.font(Theme.mono(size, .medium))
-            .foregroundStyle(Theme.muted)
-            .textCase(.uppercase)
-            .tracking(0.9)
+        self.font(Theme.mono(size, .semibold)).foregroundStyle(Theme.muted)
+            .textCase(.uppercase).tracking(0.7)
     }
 
     func card(_ corner: CGFloat = 12) -> some View {
@@ -43,6 +40,6 @@ extension View {
     }
 
     func accentGlow(_ radius: CGFloat = 10) -> some View {
-        shadow(color: Theme.accent.opacity(0.32), radius: radius)
+        shadow(color: Theme.accent.opacity(0.10), radius: min(radius, 4))
     }
 }

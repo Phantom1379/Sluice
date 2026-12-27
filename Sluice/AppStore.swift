@@ -25,12 +25,7 @@ final class AppStore: ObservableObject {
     @Published var pageBudget = 120
     @Published var pagesVisited = 0
     @Published var crawlFoundCount = 0
-    @Published var useAI = UserDefaults.standard.bool(forKey: "useAI") {
-        didSet { UserDefaults.standard.set(useAI, forKey: "useAI") }
-    }
-    @Published var aiExpanded: [String] = []
-
-    private let engine = CrawlEngine()
+private let engine = CrawlEngine()
     private let fileURL: URL
     private var pendingSave: Task<Void, Never>?
     private var crawlTask: Task<Void, Never>?
@@ -60,7 +55,6 @@ final class AppStore: ObservableObject {
             base = base.filter { item in
                 let haystack = item.searchHaystack
                 if tokens.allSatisfy({ haystack.contains($0) }) { return true }
-                return aiExpanded.contains { haystack.contains($0) }
             }
         }
         switch sort {
@@ -86,26 +80,6 @@ final class AppStore: ObservableObject {
     var visibleItems: [GifItem] { filteredItems(onlyFavorites: false) }
     var favoriteItems: [GifItem] { filteredItems(onlyFavorites: true) }
 
-    func expandSearch() async {
-        guard useAI, searchText.count > 2 else {
-            aiExpanded = []
-            return
-        }
-        guard await prepareAI() else { return }
-        aiExpanded = await AIClassifier.expandQuery(searchText)
-    }
-
-    /// Loads the installed model on first use. Returns false if AI is off or unavailable.
-    private func prepareAI() async -> Bool {
-        guard useAI, let path = ModelStore.installedPath() else { return false }
-        do {
-            try await AIEngine.shared.load(path: path)
-            return true
-        } catch {
-            lastError = error.localizedDescription
-            return false
-        }
-    }
 
     func completeOnboarding() {
         hasOnboarded = true
@@ -186,11 +160,9 @@ final class AppStore: ObservableObject {
 
         let task = Task { [weak self] in
             guard let self else { return }
-            let ai = await self.prepareAI()
             let finalItems = await self.engine.crawl(
                 source: source,
                 budget: budget,
-                useAI: ai,
                 onProgress: { progress in
                     await MainActor.run {
                         self.setStatus(id, progress.status)
