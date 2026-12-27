@@ -51,7 +51,7 @@ struct HTMLExtractor {
     private static let rawResourceURLPattern = try! NSRegularExpression(
         pattern: #"(https?://[^\s"'<>]{6,1200})"#, options: [.caseInsensitive])
     private static let bareMediaURLPattern = try! NSRegularExpression(
-        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
+        pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|m3u8|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
         options: [.caseInsensitive])
     private static let anchorPattern = try! NSRegularExpression(
         pattern: #"<a\b[^>]*href\s*=\s*["']([^"']{4,600})["']"#, options: [.caseInsensitive])
