@@ -63,20 +63,23 @@ struct FeedView: View {
             .refreshable { await refresh() }
 
         case .feed:
-            ScrollView {
-                LazyVStack(spacing: 14) {
-                    ForEach(items) { item in
-                        GifTile(item: item, presentation: .feed)
-                            .id(item.id)
-                            .padding(.horizontal, metrics.contentInset)
-                            .onAppear { remember(item) }
+            GeometryReader { geometry in
+                ScrollView {
+                    LazyVStack(spacing: 14) {
+                        ForEach(items) { item in
+                            GifTile(item: item, presentation: .feed)
+                                .id(item.id)
+                                .frame(height: min(geometry.size.width * 1.08, geometry.size.height * 0.82))
+                                .padding(.horizontal, metrics.contentInset)
+                                .onAppear { remember(item) }
+                        }
                     }
+                    .padding(.top, 10)
+                    .padding(.bottom, 18)
+                    loadMore
                 }
-                .padding(.top, 10)
-                .padding(.bottom, 18)
-                loadMore
+                .refreshable { await refresh() }
             }
-            .refreshable { await refresh() }
 
         case .single:
             GeometryReader { geometry in
@@ -86,7 +89,6 @@ struct FeedView: View {
                             GifTile(item: item, presentation: .single)
                                 .id(item.id)
                                 .frame(height: geometry.size.height)
-                                .containerRelativeFrame(.vertical)
                                 .onAppear { remember(item) }
                         }
                     }
