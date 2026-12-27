@@ -17,7 +17,10 @@ struct MediaValidator {
         "image/heic": Rule(kind: .image, minBytes: 1, maxBytes: 250_000_000),
         "video/mp4": Rule(kind: .video, minBytes: 1, maxBytes: 250_000_000),
         "video/quicktime": Rule(kind: .video, minBytes: 1, maxBytes: 250_000_000),
-        "video/x-m4v": Rule(kind: .video, minBytes: 1, maxBytes: 250_000_000)
+        "video/x-m4v": Rule(kind: .video, minBytes: 1, maxBytes: 250_000_000),
+        "application/vnd.apple.mpegurl": Rule(kind: .video, minBytes: 1, maxBytes: 25_000_000),
+        "application/x-mpegurl": Rule(kind: .video, minBytes: 1, maxBytes: 25_000_000),
+        "audio/mpegurl": Rule(kind: .video, minBytes: 1, maxBytes: 25_000_000)
     ]
 
     func validate(_ url: URL, refererURL: URL? = nil) async -> MediaKind? {
@@ -89,6 +92,7 @@ struct MediaValidator {
         // Fall back to a known extension only after checking the response bytes.
         let ext = url.pathExtension.lowercased()
         if HTMLExtractor.gifExtensions.contains(ext) { return Self.rules["image/gif"] }
+        if ext == "m3u8" { return Self.rules["application/vnd.apple.mpegurl"] }
         if HTMLExtractor.videoExtensions.contains(ext) { return Self.rules["video/mp4"] }
         if HTMLExtractor.imageExtensions.contains(ext) { return Self.rules["image/jpeg"] }
         return nil
