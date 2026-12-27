@@ -13,9 +13,9 @@ struct MediaExtractor {
     ]
     private let mediaExtensions: Set<String> = [
         "gif", "apng", "png", "jpg", "jpeg", "jpe", "jfif", "webp", "avif",
-        "heic", "heif", "tif", "tiff", "bmp", "svg", "ico", "cur", "jxl",
+        "heic", "heif", "tif", "tiff", "bmp", "svg", "ico", "cur", "jxl", "jp2", "j2k", "jpf", "jpx", "jpm", "mj2", "dng", "cr2", "nef", "arw", "raf", "rw2", "orf", "pef",
         "mp4", "m4v", "mov", "webm", "m3u8", "mpd", "3gp", "3g2", "mpg",
-        "mpeg", "mpe", "m2v", "ts", "mts", "m2ts", "avi", "mkv", "ogv", "ogg"
+        "mpeg", "mpe", "m2v", "ts", "mts", "m2ts", "avi", "mkv", "ogv", "ogg", "flv", "f4v", "wmv", "asf", "vob", "rm", "rmvb", "divx", "dv", "mxf"
     ]
 
     func extract(from html: String, pageURL: URL) -> [MediaCandidate] {
