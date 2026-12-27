@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import Photos
+import UIKit
 import UniformTypeIdentifiers
 
 private enum SluiceStyle {
@@ -731,6 +732,7 @@ private struct MediaDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var downloadedFile: URL?
     @State private var transferMessage = ""
+    @State private var showExternalPlayerSheet = false
 
     var body: some View {
         NavigationStack {
@@ -759,6 +761,12 @@ private struct MediaDetailView: View {
                 Spacer(minLength: 0)
             }
             .background(.black)
+            .sheet(isPresented: $showExternalPlayerSheet) {
+                if let downloadedFile {
+                    ExternalPlayerShareSheet(fileURL: downloadedFile)
+                        .ignoresSafeArea()
+                }
+            }
             .navigationTitle(asset.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } }
@@ -767,11 +775,38 @@ private struct MediaDetailView: View {
                         Image(systemName: asset.isFavourite ? "heart.fill" : "heart")
                     }
                     Button { download() } label: { Image(systemName: "arrow.down.to.line") }
+                    Button { openInExternalPlayer() } label: { Image(systemName: "play.rectangle.on.rectangle") }
+                        .accessibilityLabel("Open in external player")
                     if let downloadedFile {
                         ShareLink(item: downloadedFile)
                         Button { saveToPhotos(downloadedFile) } label: { Image(systemName: "photo.badge.plus") }
                     }
                 }
+            }
+        }
+    }
+
+    // iOS cannot force-launch VLC or assume it is installed. Export the
+    // original file through the system share sheet so VLC and other compatible
+    // apps can appear as destinations when installed.
+    private func openInExternalPlayer() {
+        if downloadedFile != nil {
+            showExternalPlayerSheet = true
+            return
+        }
+        transferMessage = "Preparing the original file for an external player…"
+        Task {
+            do {
+                let (temporary, _) = try await URLSession.shared.download(from: asset.url)
+                let suffix = asset.url.pathExtension.isEmpty ? (asset.kind == .gif ? "gif" : asset.kind == .video ? "mp4" : "jpg") : asset.url.pathExtension
+                let destination = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("Sluice-\(UUID().uuidString).\(suffix)")
+                try FileManager.default.moveItem(at: temporary, to: destination)
+                downloadedFile = destination
+                transferMessage = "Choose VLC or another compatible app from the share sheet."
+                showExternalPlayerSheet = true
+            } catch {
+                transferMessage = "Could not prepare the file: \(error.localizedDescription)"
             }
         }
     }
@@ -811,4 +846,15 @@ private struct MediaDetailView: View {
             }
         }
     }
+}
+
+
+private struct ExternalPlayerShareSheet: UIViewControllerRepresentable {
+    let fileURL: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
