@@ -31,42 +31,34 @@ struct SluiceRootView: View {
     @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
     @AppStorage("sluice.compactFeed") private var compactFeed = false
     @AppStorage("sluice.appearance") private var appearance = "dark"
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var isWideLayout = false
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = horizontalSizeClass == .regular
-            let outerLayout = !wide
-            let fold = activeFold(in: geometry)
+            let width = geometry.size.width
+            let outerLayout = width < 540
+            let innerPortrait = width >= 540 && width < 760
+            let wideLayout = width >= 760
             VStack(spacing: 0) {
-                if let fold,
-                   fold.minX > 180,
-                   geometry.size.width - fold.maxX > 180 {
-                    // In the half-open pose, keep the navigation and working
-                    // canvas on opposite sides of the physical fold.
-                    HStack(spacing: 0) {
-                        sidebar.frame(width: fold.minX)
-                        Color.clear.frame(width: fold.width)
-                        VStack(spacing: 0) {
-                            header
-                            mainContent
-                        }
-                        .frame(width: max(0, geometry.size.width - fold.maxX))
-                        .frame(maxHeight: .infinity)
-                    }
-                } else if outerLayout {
+                if outerLayout {
                     HStack(spacing: 0) {
                         VStack(spacing: 0) {
                             header
                             mainContent
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        controlRail.frame(width: 66)
+                        controlRail.frame(width: 64)
+                    }
+                } else if innerPortrait {
+                    VStack(spacing: 0) {
+                        header
+                        mainContent
+                        bottomBar
                     }
                 } else {
                     header
                     HStack(spacing: 0) {
-                        sidebar.frame(width: min(max(geometry.size.width * 0.23, 210), 280))
+                        sidebar.frame(width: min(max(width * 0.21, 180), 240))
                         Rectangle().fill(SluiceStyle.line).frame(width: 1)
                         mainContent
                     }
@@ -74,14 +66,17 @@ struct SluiceRootView: View {
             }
             .background(SluiceStyle.background.ignoresSafeArea())
             .onAppear {
-                viewportWidth = fold.map { geometry.size.width - $0.maxX } ?? geometry.size.width
+                let sidebarWidth = min(max(width * 0.21, 180), 240)
+                viewportWidth = max(280, width - (outerLayout ? 64 : (wideLayout ? sidebarWidth : 0)))
                 isGrid = defaultGrid
+                isWideLayout = wideLayout
             }
-            .onChange(of: geometry.size.width) { _, newValue in
-                viewportWidth = fold.map { newValue - $0.maxX } ?? newValue
-            }
-            .onChange(of: fold) { _, newFold in
-                viewportWidth = newFold.map { geometry.size.width - $0.maxX } ?? geometry.size.width
+            .onChange(of: geometry.size.width) { _, newWidth in
+                let narrow = newWidth < 540
+                let wide = newWidth >= 760
+                let sidebarWidth = min(max(newWidth * 0.21, 180), 240)
+                viewportWidth = max(280, newWidth - (narrow ? 64 : (wide ? sidebarWidth : 0)))
+                isWideLayout = wide
             }
             .onChange(of: defaultGrid) { _, newValue in isGrid = newValue }
             .sheet(item: $store.selectedAsset) { asset in
@@ -149,7 +144,7 @@ struct SluiceRootView: View {
                         .tracking(-1.2)
                 }
                 Spacer()
-                if horizontalSizeClass == .regular {
+                if isWideLayout {
                     Button { showAdd = true } label: {
                         Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
                             .foregroundStyle(.primary)
@@ -171,7 +166,7 @@ struct SluiceRootView: View {
                 }
             }
             // Compact layouts keep collection switching in the side rail.
-            if horizontalSizeClass == .regular { spacePicker }
+            if isWideLayout { spacePicker }
         }
         .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 11)
         .background(SluiceStyle.background)
@@ -331,7 +326,7 @@ struct SluiceRootView: View {
                 Image(systemName: "safari").font(.system(size: 17, weight: .medium)).foregroundStyle(.primary)
                     .frame(width: 40, height: 40).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
             }
-            if horizontalSizeClass == .regular {
+            if isWideLayout {
                 HStack(spacing: 4) {
                     spaceButton(.safe)
                     spaceButton(.adult)
@@ -381,11 +376,6 @@ struct SluiceRootView: View {
 
     private var gridColumnCount: Int {
         max(3, min(6, Int(viewportWidth / 210)))
-    }
-
-    private func activeFold(in geometry: GeometryProxy) -> CGRect? {
-        // The current iOS SDK does not expose fold/hinge reserved regions.
-        return nil
     }
 
     private var mediaFeed: some View {
