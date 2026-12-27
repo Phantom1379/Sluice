@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum MediaTilePresentation {
+enum MediaTilePresentation: Equatable {
     case grid, feed, single
 }
 
