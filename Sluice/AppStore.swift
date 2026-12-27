@@ -54,7 +54,7 @@ private let engine = CrawlEngine()
         if !tokens.isEmpty {
             base = base.filter { item in
                 let haystack = item.searchHaystack
-                if tokens.allSatisfy({ haystack.contains($0) }) { return true }
+                return tokens.allSatisfy { haystack.contains($0) }
             }
         }
         switch sort {
