@@ -44,7 +44,7 @@ actor MediaCrawler {
                 continue
             }
 
-            let candidates = extractor.extract(from: html, pageURL: page)
+            let pageCandidates = extractor.extract(from: html, pageURL: page)\n            let apiCandidates = pageCount == 1 ? await fetchPieFedMedia(page) : []\n            let candidates = pageCandidates + apiCandidates
             var fresh: [MediaAsset] = []
             var pageSeen = Set<String>()
             for candidate in candidates {
@@ -71,6 +71,54 @@ actor MediaCrawler {
         }
         let finalStatus = Task.isCancelled ? "Scan stopped · \(discovered.count) media found" : (discovered.isEmpty ? "Finished · no verified media found; site kept for retry" : "Finished · \(discovered.count) media found")
         await progress(CrawlUpdate(status: finalStatus, pages: pageCount, found: discovered.count))
+    }
+
+    // PieFed communities expose post records through a JSON API. The HTML
+    // page may only contain preview placeholders, so read the feed records too.
+    private func fetchPieFedMedia(_ page: URL) async -> [MediaCandidate] {
+        guard let host = page.host, page.path.split(separator: "/").first == "c",
+              let slug = page.path.split(separator: "/").dropFirst().first,
+              !slug.isEmpty else { return [] }
+
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host
+        components.path = "/api/alpha/post/list"
+        components.queryItems = [
+            URLQueryItem(name: "community_name", value: "\(slug)@\(host)"),
+            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "page", value: "1")
+        ]
+        guard let apiURL = components.url else { return [] }
+        var request = URLRequest(url: apiURL, timeoutInterval: 20)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1", forHTTPHeaderField: "User-Agent")
+        request.setValue(page.absoluteString, forHTTPHeaderField: "Referer")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+
+        let entries = (root["post_view"] as? [[String: Any]])
+            ?? (root["posts"] as? [[String: Any]])
+            ?? []
+        var found: [String: MediaCandidate] = [:]
+        let extractor = MediaExtractor()
+        for entry in entries {
+            let post = (entry["post"] as? [String: Any]) ?? entry
+            let title = (post["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "PieFed post"
+            for key in ["url", "thumbnail_url", "image_url", "image", "video_url", "content_url"] {
+                guard let raw = post[key] as? String, let url = URL(string: raw, relativeTo: page)?.absoluteURL,
+                      ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
+                found[url.absoluteString] = MediaCandidate(url: url, title: title)
+            }
+            if let body = post["body"] as? String {
+                for candidate in extractor.extract(from: body, pageURL: page) {
+                    found[candidate.url.absoluteString] = MediaCandidate(url: candidate.url, title: title)
+                }
+            }
+        }
+        return Array(found.values)
     }
 
     private func fetchHTML(_ url: URL) async -> String? {
