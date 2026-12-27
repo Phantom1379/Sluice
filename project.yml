@@ -15,7 +15,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sluice.app
         INFOPLIST_FILE: Config/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        SWIFT_OBJC_BRIDGING_HEADER: Sluice/bridge.h
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "2.1"
         CURRENT_PROJECT_VERSION: "1"
