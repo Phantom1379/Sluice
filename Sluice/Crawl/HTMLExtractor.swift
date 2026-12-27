@@ -198,8 +198,6 @@ struct HTMLExtractor {
               var url = URL(string: cleaned, relativeTo: pageURL)?.absoluteURL else { return nil }
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         comps.fragment = nil
-        comps.queryItems = comps.queryItems?.filter { !$0.name.hasPrefix("utm_") }
-        if comps.queryItems?.isEmpty == true { comps.queryItems = nil }
         url = comps.url ?? url
         return isCandidate(url) ? url : nil
     }
