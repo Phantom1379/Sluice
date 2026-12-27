@@ -136,7 +136,10 @@ struct DetailPanel: View {
 
     private var sheetHeader: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
+            Button {
+                store.selected = nil
+                dismiss()
+            } label: {
                 Image(systemName: "xmark").font(.system(size: 13)).foregroundStyle(Theme.fg)
             }
             Spacer()
