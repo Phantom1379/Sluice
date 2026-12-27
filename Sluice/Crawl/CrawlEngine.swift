@@ -16,7 +16,6 @@ actor CrawlEngine {
     func crawl(
         source: Source,
         budget: Int,
-        useAI: Bool,
         onProgress: @Sendable (CrawlProgress) async -> Void,
         onBatch: @Sendable ([GifItem]) async -> Void
     ) async -> [GifItem] {
@@ -28,8 +27,8 @@ actor CrawlEngine {
         let maxDepth = min(max(source.crawlDepth, 1), 5)
         let cap = min(max(budget, 5), 600)
         var rules = RobotsRules()
-
         var frontier: [(url: URL, score: Int, depth: Int)] = [(start, 100, 0)]
+
         if wholeSite {
             await onProgress(CrawlProgress(status: "reading sitemap", pagesVisited: 0, itemsFound: 0))
             rules = await discovery.robots(host: source.host)
@@ -41,88 +40,67 @@ actor CrawlEngine {
             await onProgress(CrawlProgress(status: "\(seeds.count) pages mapped", pagesVisited: 0, itemsFound: 0))
         }
 
-        var results: [GifItem] = []
         var visited = Set<String>()
-        var pageCount: [String: Int] = [:]
         var items: [String: GifItem] = [:]
         var pages = 0
-        var seenMotion = false
 
         while !frontier.isEmpty, pages < cap {
             if Task.isCancelled { break }
-
             frontier.sort { $0.score > $1.score }
             let node = frontier.removeFirst()
-            guard visited.insert(URLNormalizer.canonical(node.url)).inserted else { continue }
-            guard rules.allows(node.url) else { continue }
+            guard visited.insert(URLNormalizer.canonical(node.url)).inserted,
+                  rules.allows(node.url) else { continue }
 
             pages += 1
-            await onProgress(CrawlProgress(
-                status: "page \(pages)/\(cap) · \(items.count) found",
-                pagesVisited: pages,
-                itemsFound: items.count
-            ))
-            try? await Task.sleep(for: .milliseconds(350))
-
+            await onProgress(CrawlProgress(status: "page \(pages)/\(cap) · \(items.count) found",
+                                           pagesVisited: pages, itemsFound: items.count))
             guard let raw = await fetch(node.url) else { continue }
-            let stripped = AdFilter.stripNoise(raw)
+            let document = AdFilter.stripNoise(raw)
+            var found = extractor.candidates(in: document, pageURL: node.url)
 
-            var found = extractor.candidates(in: stripped, pageURL: node.url)
-            if found.count < 3 || (!seenMotion && pages <= 5), !Task.isCancelled {
-                await onProgress(CrawlProgress(
-                    status: "rendering page \(pages)",
-                    pagesVisited: pages,
-                    itemsFound: items.count
-                ))
+            if found.count < 3, !Task.isCancelled {
+                await onProgress(CrawlProgress(status: "rendering page \(pages)",
+                                               pagesVisited: pages, itemsFound: items.count))
                 let rendered = await WebKitHarvester.shared.harvest(node.url)
-                found += extractor.candidates(in: AdFilter.stripNoise(rendered), pageURL: node.url)
-            }
-            var seenURL = Set<String>()
-            found = found.filter { seenURL.insert(URLNormalizer.canonical($0.url)).inserted }
-            if found.contains(where: { HTMLExtractor.motionExtensions.contains($0.url.pathExtension.lowercased()) }) {
-                seenMotion = true
+                found += extractor.candidates(in: rendered, pageURL: node.url)
             }
 
-            let pending = found.prefix(160).filter { candidate in
+            var unique: [String: Candidate] = [:]
+            for candidate in found {
                 let key = URLNormalizer.canonical(candidate.url)
-                pageCount[key, default: 0] += 1
-                return items[key] == nil
+                if !AdFilter.isAdURL(candidate.url), unique[key] == nil {
+                    unique[key] = candidate
+                }
             }
 
-            var pageFresh: [GifItem] = []
+            let pending = unique.values.filter { items[URLNormalizer.canonical($0.url)] == nil }
             let batchSize = 6
-            for startIdx in stride(from: 0, to: pending.count, by: batchSize) {
+            var pageFresh: [GifItem] = []
+            for startIndex in stride(from: 0, to: pending.count, by: batchSize) {
                 if Task.isCancelled { break }
-                let slice = Array(pending[startIdx..<min(startIdx + batchSize, pending.count)])
+                let slice = Array(pending[startIndex..<min(startIndex + batchSize, pending.count)])
                 let pageURL = node.url
-                let validated = await withTaskGroup(of: (Candidate, MediaKind, AIVerdict?).self) { group in
+                let validated = await withTaskGroup(of: (Candidate, MediaKind?).self) { group in
                     for candidate in slice {
                         group.addTask {
-                            let ambiguous = candidate.title == nil || candidate.title!.count < 4
-                            var verdict: AIVerdict?
-                            if useAI, ambiguous {
-                                verdict = await AIClassifier.classify(candidate, pageHost: source.host)
-                            }
-                            if verdict?.isJunk == true { return (candidate, .image, verdict) }
-                            guard let kind = await self.validator.validate(candidate.url, refererURL: pageURL) else {
-                                return (candidate, .image, AIVerdict(isJunk: true, title: nil, tags: []))
-                            }
-                            return (candidate, kind, verdict)
+                            (candidate, await self.validator.validate(candidate.url, refererURL: pageURL))
                         }
                     }
-                    var out: [(Candidate, MediaKind, AIVerdict?)] = []
-                    for await res in group { out.append(res) }
-                    return out
+                    var output: [(Candidate, MediaKind?)] = []
+                    for await result in group { output.append(result) }
+                    return output
                 }
 
-                for (candidate, kind, verdict) in validated where verdict?.isJunk != true {
+                for (candidate, kind) in validated {
+                    guard let kind else { continue }
                     let key = URLNormalizer.canonical(candidate.url)
-                    var item = GifItem(urlHash: key.sha256, remoteURL: candidate.url, pageURL: node.url, kind: kind)
+                    var item = GifItem(urlHash: key.sha256, remoteURL: candidate.url,
+                                       pageURL: node.url, kind: kind)
                     item.width = candidate.width
                     item.height = candidate.height
-                    item.title = verdict?.title ?? candidate.title
+                    item.title = candidate.title
                     item.category = candidate.category
-                    item.tags = verdict.map { $0.tags + candidate.tags } ?? candidate.tags
+                    item.tags = candidate.tags
                     item.sourceID = source.id
                     item.sourceHost = source.host
                     items[key] = item
@@ -132,35 +110,27 @@ actor CrawlEngine {
 
             if !pageFresh.isEmpty {
                 await onBatch(pageFresh)
-                await onProgress(CrawlProgress(
-                    status: "page \(pages)/\(cap) · \(items.count) found",
-                    pagesVisited: pages,
-                    itemsFound: items.count
-                ))
+                await onProgress(CrawlProgress(status: "page \(pages)/\(cap) · \(items.count) found",
+                                               pagesVisited: pages, itemsFound: items.count))
             }
 
             if wholeSite, node.depth < maxDepth {
-                for link in links.internalLinks(in: stripped, pageURL: node.url, host: source.host)
+                for link in links.internalLinks(in: document, pageURL: node.url, host: source.host)
                 where rules.allows(link) && !visited.contains(URLNormalizer.canonical(link)) {
                     guard frontier.count < cap * 3 else { break }
                     frontier.append((link, discovery.score(link), node.depth + 1))
                 }
             }
             if node.depth == 0 {
-                let next = extractor.pagination(in: stripped, pageURL: node.url,
-                                                pattern: source.paginationPattern, limit: 30)
+                let next = extractor.pagination(in: document, pageURL: node.url,
+                                                 pattern: source.paginationPattern, limit: 30)
                 frontier.append(contentsOf: next.filter { rules.allows($0) }.map { ($0, 50, 1) })
             }
         }
 
-        for (key, item) in items {
-            if (pageCount[key] ?? 0) <= 3 { results.append(item) }
-        }
-        await onProgress(CrawlProgress(
-            status: "\(results.count) kept · \(items.count - results.count) chrome dropped",
-            pagesVisited: pages,
-            itemsFound: results.count
-        ))
+        let results = Array(items.values)
+        await onProgress(CrawlProgress(status: "\(results.count) media items found",
+                                       pagesVisited: pages, itemsFound: results.count))
         return results
     }
 
