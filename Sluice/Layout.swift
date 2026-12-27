@@ -41,10 +41,12 @@ struct LayoutMetrics: Equatable {
             detailIsPanel = false; contentInset = 10
             sidebarWidth = 0; detailWidth = 0
         case .innerPortrait:
-            // A narrow unfolded portrait still needs room for readable thumbnails.
-            columns = 3; gutter = 9; showsSidebar = true
-            detailIsPanel = false; contentInset = 12
-            sidebarWidth = 176; detailWidth = 0
+            // Use the full inner display in portrait; a sidebar would waste
+            // nearly a third of the available width on a foldable phone.
+            columns = width >= 640 ? 4 : 3
+            gutter = 9; showsSidebar = false
+            detailIsPanel = false; contentInset = 14
+            sidebarWidth = 0; detailWidth = 0
         case .innerLandscape:
             // Reserve a useful content column when the optional detail inspector is open.
             columns = 4; gutter = 10; showsSidebar = true
