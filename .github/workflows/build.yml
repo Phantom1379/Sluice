@@ -47,6 +47,13 @@ jobs:
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee xcodebuild.log | tail -50
+      - name: Compile iPhone Duo simulator target
+        run: |
+          set -o pipefail
+          xcodebuild -project Sluice.xcodeproj -scheme Sluice \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-simulator \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log | tail -50
       - name: Package IPA
         run: |
           mkdir -p out/Payload
