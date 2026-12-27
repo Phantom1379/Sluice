@@ -6,25 +6,25 @@ import Foundation
 // the authority on whether a candidate is actually media.
 struct LegacyHTMLScanner {
     private static let attributePattern = try! NSRegularExpression(
-        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\\s*=\\s*["']([^"']{4,5000})["']"#,
+        pattern: #"(?:src|href|data-src|data-original|data-gif|data-full|data-mp4|data-video|data-hi-res-src|data-lazy-src|data-poster|poster)\s*=\s*["']([^"']{4,5000})["']"#,
         options: [.caseInsensitive])
     private static let srcsetPattern = try! NSRegularExpression(
-        pattern: #"(?:srcset|data-srcset)\\s*=\\s*["']([^"']{4,10000})["']"#,
+        pattern: #"(?:srcset|data-srcset)\s*=\s*["']([^"']{4,10000})["']"#,
         options: [.caseInsensitive])
     private static let metaPattern = try! NSRegularExpression(
-        pattern: #"<meta[^>]+(?:property|name)\\s*=\\s*["'](?:og:image|og:video|og:video:secure_url|twitter:image|twitter:player:stream)["'][^>]+content\\s*=\\s*["']([^"']{4,5000})["']"#,
+        pattern: #"<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|og:video|og:video:secure_url|twitter:image|twitter:player:stream)["'][^>]+content\s*=\s*["']([^"']{4,5000})["']"#,
         options: [.caseInsensitive])
     private static let sourcePattern = try! NSRegularExpression(
-        pattern: #"<(?:source|video)\\b[^>]+src\\s*=\\s*["']([^"']{4,5000})["']"#,
+        pattern: #"<(?:source|video)\b[^>]+src\s*=\s*["']([^"']{4,5000})["']"#,
         options: [.caseInsensitive])
     private static let cssPattern = try! NSRegularExpression(
-        pattern: #"url\\(\\s*["']?([^"')]{4,5000}?)['"]?\\s*\\)"#,
+        pattern: #"url\(\s*["']?([^"')]{4,5000}?)['"]?\s*\)"#,
         options: [.caseInsensitive])
     private static let barePattern = try! NSRegularExpression(
-        pattern: #"((?:(?:https?:)?//[^\\s"'<>()[\\]{}\\\\]{4,5000}?)\\.(?:mp4|mov|m4v|gif|apng|jpe?g|png|webp|avif|heic|heif|tiff?|bmp|svg|jxl|m3u8|mpd)(?:\\?[^\\s"'<>()[\\]{}\\\\]{0,4000})?)"#,
+        pattern: #"((?:(?:https?:)?//[^\s"'<>()[\]{}\\]{4,5000}?)\.(?:mp4|mov|m4v|gif|apng|jpe?g|png|webp|avif|heic|heif|tiff?|bmp|svg|jxl|m3u8|mpd)(?:\?[^\s"'<>()[\]{}\\]{0,4000})?)"#,
         options: [.caseInsensitive])
     private static let jsonPattern = try! NSRegularExpression(
-        pattern: #""(?:image|imageUrl|image_url|contentUrl|content_url|videoUrl|video_url|mediaUrl|media_url|fileUrl|file_url|original|originalUrl|large|full)"\\s*:\\s*"([^"]{4,5000})""#,
+        pattern: #""(?:image|imageUrl|image_url|contentUrl|content_url|videoUrl|video_url|mediaUrl|media_url|fileUrl|file_url|original|originalUrl|large|full)"\s*:\s*"([^"]{4,5000})""#,
         options: [.caseInsensitive])
     private static let textExtensions: Set<String> = [
         "txt", "pdf", "json", "xml", "css", "js", "html", "htm", "rss"
@@ -56,7 +56,7 @@ struct LegacyHTMLScanner {
             let value = ns.substring(with: match.range(at: 1))
             for entry in value.split(separator: ",") {
                 guard let raw = entry.trimmingCharacters(in: .whitespacesAndNewlines)
-                    .split(whereSeparator: \\.isWhitespace).first,
+                    .split(whereSeparator: \.isWhitespace).first,
                       let url = resolve(String(raw), relativeTo: pageURL) else { continue }
                 found[url.absoluteString] = found[url.absoluteString] ??
                     MediaCandidate(url: url, title: pageURL.host ?? "Media")
@@ -67,7 +67,7 @@ struct LegacyHTMLScanner {
 
     func paginationLinks(in html: String, pageURL: URL, limit: Int = 30) -> [URL] {
         let normalized = html.replacingOccurrences(of: "&amp;", with: "&")
-        let pattern = #"<(?:link|a)\\b[^>]*rel\\s*=\\s*["']next["'][^>]*href\\s*=\\s*["']([^"']{1,2000})["']"#
+        let pattern = #"<(?:link|a)\b[^>]*rel\s*=\s*["']next["'][^>]*href\s*=\s*["']([^"']{1,2000})["']"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
         let ns = normalized as NSString
         let matches = regex.matches(in: normalized, range: NSRange(location: 0, length: ns.length))
