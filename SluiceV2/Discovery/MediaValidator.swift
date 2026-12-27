@@ -33,6 +33,7 @@ struct MediaValidator {
     private func classify(mime rawMime: String?, url: URL) -> MediaKind? {
         let mime = (rawMime ?? "").lowercased()
         let ext = url.pathExtension.lowercased()
+        if mime == "text/html" || mime == "application/xhtml+xml" || mime == "application/json" { return nil }
         if mime == "image/gif" || ext == "gif" || ext == "apng" { return .gif }
         if mime.hasPrefix("image/") || ["png", "jpg", "jpeg", "webp", "avif", "heic", "heif"].contains(ext) {
             return .image
