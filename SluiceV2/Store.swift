@@ -143,8 +143,13 @@ final class SluiceStore: ObservableObject {
         status = "Preparing to scan \(source.url.host ?? source.url.absoluteString)"
         task = Task { [weak self] in
             await previous?.value
-            guard let self, !Task.isCancelled,
-                  self.sources.contains(where: { $0.id == source.id }) else { return }
+            guard let self, !Task.isCancelled else { return }
+            // A retry is also a recovery path: if a stale view lost the source
+            // row, put the saved source back before scanning it again.
+            if !self.sources.contains(where: { $0.id == source.id }) {
+                self.sources.insert(source, at: 0)
+                self.persist()
+            }
             await self.crawler.crawl(source: source, pageLimit: 80, progress: { update in
                 await MainActor.run {
                     guard !Task.isCancelled else { return }
