@@ -96,7 +96,7 @@ struct LoopingVideo: UIViewRepresentable {
 
     func updateUIView(_ view: PlayerView, context: Context) {
         if context.coordinator.url != url {
-            context.coordinator.attach(url: url, referer: referer, muted: muted, to: view, failed: $failed)
+            context.coordinator.attach(url: url, referer: referer, muted: muted, playing: playing, to: view, failed: $failed)
         }
         context.coordinator.setMuted(muted)
         context.coordinator.setPlaying(playing)
