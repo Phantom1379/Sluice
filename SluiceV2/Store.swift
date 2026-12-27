@@ -134,6 +134,46 @@ final class SluiceStore: ObservableObject {
         startCrawl(source)
     }
 
+
+    func importBrowserMedia(_ rawURLs: [String], pageURL: URL) async {
+        let normalized = Array(Set(rawURLs)).filter { !$0.isEmpty }
+        guard !normalized.isEmpty else {
+            status = "Page scanned · no media URLs found"
+            return
+        }
+        let source: MediaSource
+        if let existing = sources.first(where: { $0.url.host?.lowercased() == pageURL.host?.lowercased() && $0.space == selectedSpace }) {
+            source = existing
+        } else {
+            source = MediaSource(url: pageURL, space: selectedSpace)
+            sources.insert(source, at: 0)
+        }
+        status = "Checking \(normalized.count) media URLs…"
+        let validator = MediaValidator()
+        var additions: [MediaAsset] = []
+        let known = Set(assets.map { $0.url.absoluteString })
+        for raw in normalized {
+            guard let url = URL(string: raw, relativeTo: pageURL)?.absoluteURL,
+                  ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  !known.contains(url.absoluteString),
+                  let kind = await validator.validate(url, referer: pageURL) else { continue }
+            additions.append(MediaAsset(url: url, pageURL: pageURL, kind: kind,
+                                         title: url.lastPathComponent.isEmpty ? (pageURL.host ?? "Web media") : url.lastPathComponent,
+                                         sourceID: source.id))
+        }
+        if !additions.isEmpty {
+            assets.append(contentsOf: additions)
+            if let index = sources.firstIndex(where: { $0.id == source.id }) {
+                sources[index].itemCount = assets.filter { $0.sourceID == source.id }.count
+                sources[index].lastCrawledAt = .now
+            }
+            persist()
+        } else {
+            persist()
+        }
+        status = "Page scan complete · \(additions.count) new verified items"
+    }
+
     func startCrawl(_ source: MediaSource) {
         // Never remove the source when retrying. Cancel the previous scan,
         // wait for it to finish, then start a fresh crawl against the same ID.
