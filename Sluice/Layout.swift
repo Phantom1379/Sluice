@@ -40,9 +40,9 @@ struct LayoutMetrics: Equatable {
             detailIsPanel = false; contentInset = 6
             sidebarWidth = 0; detailWidth = 0
         case .innerPortrait:
-            columns = 3; gutter = 6; showsSidebar = true
+            columns = 3; gutter = 6; showsSidebar = false
             detailIsPanel = false; contentInset = 8
-            sidebarWidth = 185; detailWidth = 0
+            sidebarWidth = 0; detailWidth = 0
         case .innerLandscape:
             columns = 3; gutter = 6; showsSidebar = true
             detailIsPanel = true; contentInset = 8
