@@ -10,6 +10,7 @@ struct DetailPanel: View {
     @State private var busy = false
     @State private var exporting = false
     @State private var saved = false
+    @State private var downloaded = false
     @State private var copied = false
     @State private var shareURL: URL?
     @State private var muted = true
@@ -61,6 +62,7 @@ struct DetailPanel: View {
             .onChange(of: live.id) { _, _ in
                 zoomScale = 1.0
                 saved = false
+                downloaded = false
                 videoFailed = false
             }
 
@@ -174,6 +176,32 @@ struct DetailPanel: View {
                 Button {
                     Task {
                         busy = true
+                        if let localFile = await store.exportFile(live) {
+                            shareURL = localFile
+                            downloaded = true
+                            Haptics.success()
+                        } else {
+                            Haptics.failure()
+                        }
+                        busy = false
+                    }
+                } label: {
+                    Label(busy ? "Downloading…" : (downloaded ? "Downloaded" : "Download"),
+                          systemImage: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(Theme.mono(12, .semibold)).foregroundStyle(Theme.bg)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accentGlow(8)
+                }
+                .disabled(busy)
+                .accessibilityLabel("Download media and open export options")
+
+                if live.kind.isVideo {
+                    iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
+                }
+                iconButton(saved || live.isSaved ? "checkmark" : "photo") {
+                    Task {
+                        busy = true
                         if await store.download(live) != nil {
                             saved = true
                             Haptics.success()
@@ -182,30 +210,9 @@ struct DetailPanel: View {
                         }
                         busy = false
                     }
-                } label: {
-                    Text(busy ? "Saving…" : (saved || live.isSaved ? "Saved to Photos" : "Save to Photos"))
-                        .font(Theme.mono(11, .semibold)).foregroundStyle(Theme.bg)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 6))
-                        .accentGlow(8)
                 }
                 .disabled(busy)
                 .accessibilityLabel("Save media to Photos")
-
-                if live.kind.isVideo {
-                    iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
-                }
-                iconButton(exporting ? "hourglass" : "square.and.arrow.up") {
-                    Task {
-                        exporting = true
-                        if let localFile = await store.exportFile(live) {
-                            shareURL = localFile
-                        }
-                        exporting = false
-                    }
-                }
-                .disabled(exporting)
-                .accessibilityLabel("Export media to Files or another app")
 
                 iconButton(copied ? "checkmark" : "link") {
                     UIPasteboard.general.string = live.remoteURL.absoluteString
