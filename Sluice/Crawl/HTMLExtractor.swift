@@ -12,7 +12,7 @@ struct Candidate: Sendable {
 struct HTMLExtractor {
     static let gifExtensions: Set<String> = ["gif"]
     static let imageExtensions: Set<String> = ["webp", "png", "jpg", "jpeg", "avif", "heic", "heif"]
-    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "m3u8"]
     static let motionExtensions: Set<String> = videoExtensions.union(gifExtensions)
     static let mediaExtensions: Set<String> = gifExtensions.union(imageExtensions).union(videoExtensions)
     static let textExtensions: Set<String> = ["svg", "txt", "pdf", "json", "xml", "css", "js", "html", "rss", "ico"]
@@ -48,6 +48,8 @@ struct HTMLExtractor {
     private static let sourcePattern = try! NSRegularExpression(
         pattern: #"<(?:source|video)\b[^>]+src\s*=\s*["']([^"']{4,600})["']"#,
         options: [.caseInsensitive])
+    private static let rawResourceURLPattern = try! NSRegularExpression(
+        pattern: #"(https?://[^\s"'<>]{6,1200})"#, options: [.caseInsensitive])
     private static let bareMediaURLPattern = try! NSRegularExpression(
         pattern: #"((?:(?:https?:)?//[^\s"'<>()\[\]{}\\]{4,600}?)\.(?:mp4|mov|m4v|gif|jpe?g|png|webp|avif)(?:\?[^\s"'<>()\[\]{}\\]{0,400})?)"#,
         options: [.caseInsensitive])
@@ -74,6 +76,15 @@ struct HTMLExtractor {
             let w = firstCapture(Self.widthPattern, in: block).flatMap(Int.init)
             let h = firstCapture(Self.heightPattern, in: block).flatMap(Int.init)
             byURL[url] = candidate(url: url, title: title, width: w, height: h)
+        }
+
+        // WebKit resource logs are plain URLs, not HTML attributes.
+        for match in Self.rawResourceURLPattern.matches(in: unescaped, range: NSRange(location: 0, length: length)) {
+            guard match.numberOfRanges > 1 else { continue }
+            let raw = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: CharacterSet(charactersIn: ".,);"))
+            if let url = resolve(raw, pageURL), byURL[url] == nil {
+                byURL[url] = candidate(url: url, title: nil, width: nil, height: nil)
+            }
         }
 
         for regex in [Self.attributePattern, Self.metaPattern, Self.sourcePattern, Self.cssURLPattern, Self.bareMediaURLPattern] {
