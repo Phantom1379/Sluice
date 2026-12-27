@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 import ImageIO
 
+// ImageIO decodes supported still and animated formats (GIF, APNG and WebP
+// where the OS decoder is available) without converting or recompressing files.
 struct AnimatedGIFView: UIViewRepresentable {
     let url: URL
 
@@ -21,32 +23,43 @@ struct AnimatedGIFView: UIViewRepresentable {
 
     final class Coordinator {
         private var requestedURL: URL?
+        private var task: URLSessionDataTask?
 
         func load(_ url: URL, into imageView: UIImageView) {
             guard requestedURL != url else { return }
             requestedURL = url
-            URLSession.shared.dataTask(with: url) { data, _, _ in
+            task?.cancel()
+            imageView.stopAnimating()
+            imageView.animationImages = nil
+            task = URLSession.shared.dataTask(with: url) { data, _, _ in
                 guard let data,
                       let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
                 let count = CGImageSourceGetCount(source)
-                guard count > 1 else {
-                    if let frame = CGImageSourceCreateImageAtIndex(source, 0, nil) {
-                        DispatchQueue.main.async { imageView.image = UIImage(cgImage: frame) }
-                    }
+                guard count > 0 else { return }
+                if count == 1 {
+                    guard let frame = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+                    DispatchQueue.main.async { imageView.image = UIImage(cgImage: frame) }
                     return
                 }
 
+                let frameLimit = min(count, 360)
                 var frames: [UIImage] = []
                 var totalDuration: TimeInterval = 0
-                for index in 0..<count {
+                for index in 0..<frameLimit {
                     guard let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
                     let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
                     let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-                    let unclamped = gif?[kCGImagePropertyGIFUnclampedDelayTime] as? NSNumber
-                    let clamped = gif?[kCGImagePropertyGIFDelayTime] as? NSNumber
-                    let delay = max(0.035, unclamped?.doubleValue ?? clamped?.doubleValue ?? 0.1)
-                    totalDuration += delay
-                    frames.append(UIImage(cgImage: cgImage))
+                    let png = properties?[kCGImagePropertyPNGDictionary] as? [CFString: Any]
+                    let webp = properties?[kCGImagePropertyWebPDictionary] as? [CFString: Any]
+                    let delay = (gif?[kCGImagePropertyGIFUnclampedDelayTime] as? NSNumber)?.doubleValue
+                        ?? (gif?[kCGImagePropertyGIFDelayTime] as? NSNumber)?.doubleValue
+                        ?? (png?[kCGImagePropertyAPNGUnclampedDelayTime] as? NSNumber)?.doubleValue
+                        ?? (png?[kCGImagePropertyAPNGDelayTime] as? NSNumber)?.doubleValue
+                        ?? (webp?[kCGImagePropertyWebPDelayTime] as? NSNumber)?.doubleValue
+                        ?? 0.1
+                    let frameDelay = max(0.02, min(delay, 2.0))
+                    totalDuration += frameDelay
+                    frames.append(UIImage(cgImage: cgImage, scale: UIScreen.main.scale, orientation: .up))
                 }
                 guard !frames.isEmpty else { return }
                 DispatchQueue.main.async {
@@ -55,7 +68,8 @@ struct AnimatedGIFView: UIViewRepresentable {
                     imageView.animationRepeatCount = 0
                     imageView.startAnimating()
                 }
-            }.resume()
+            }
+            task?.resume()
         }
     }
 }
