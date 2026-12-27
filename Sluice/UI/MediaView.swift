@@ -84,12 +84,13 @@ struct LoopingVideo: UIViewRepresentable {
     let url: URL
     var referer: URL? = nil
     var muted = true
+    @Binding var playing: Bool
     @Binding var failed: Bool
 
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
         view.backgroundColor = .black
-        context.coordinator.attach(url: url, referer: referer, muted: muted, to: view, failed: $failed)
+        context.coordinator.attach(url: url, referer: referer, muted: muted, playing: playing, to: view, failed: $failed)
         return view
     }
 
@@ -98,6 +99,7 @@ struct LoopingVideo: UIViewRepresentable {
             context.coordinator.attach(url: url, referer: referer, muted: muted, to: view, failed: $failed)
         }
         context.coordinator.setMuted(muted)
+        context.coordinator.setPlaying(playing)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -110,7 +112,7 @@ struct LoopingVideo: UIViewRepresentable {
         private var looper: AVPlayerLooper?
         private var observer: NSKeyValueObservation?
 
-        func attach(url: URL, referer: URL?, muted: Bool, to view: PlayerView, failed: Binding<Bool>) {
+        func attach(url: URL, referer: URL?, muted: Bool, playing: Bool, to view: PlayerView, failed: Binding<Bool>) {
             stop()
             self.url = url
 
@@ -138,10 +140,13 @@ struct LoopingVideo: UIViewRepresentable {
             looper = AVPlayerLooper(player: player, templateItem: item)
             view.playerLayer.player = player
             queue = player
-            player.play()
+            if playing { player.play() } else { player.pause() }
         }
 
         func setMuted(_ muted: Bool) { queue?.isMuted = muted }
+        func setPlaying(_ playing: Bool) {
+            if playing { queue?.play() } else { queue?.pause() }
+        }
 
         func stop() {
             observer?.invalidate()
