@@ -22,7 +22,12 @@ struct MediaExtractor {
         var results: [String: MediaCandidate] = [:]
         let tagPattern = #"<(?:img|video|source|a|meta|image|picture|object|embed)\b[^>]*>"#
         guard let tagRegex = try? NSRegularExpression(pattern: tagPattern, options: [.caseInsensitive]) else { return [] }
-        let ns = html as NSString
+        // Sites often serialize URLs in JSON with escaped slashes.
+        let normalizedHTML = html
+            .replacingOccurrences(of: "\\/", with: "/")
+            .replacingOccurrences(of: "\\u0026", with: "&")
+            .replacingOccurrences(of: "&amp;", with: "&")
+        let ns = normalizedHTML as NSString
         let fullRange = NSRange(location: 0, length: ns.length)
 
         for match in tagRegex.matches(in: html, range: fullRange) {
@@ -49,6 +54,29 @@ struct MediaExtractor {
                 let raw = ns.substring(with: match.range)
                 guard let url = resolve(raw, relativeTo: pageURL), isMediaLike(url) else { continue }
                 results[url.absoluteString] = results[url.absoluteString] ?? MediaCandidate(url: url, title: pageURL.host ?? "Media")
+            }
+        }
+        // Original media URLs are frequently embedded in JSON bootstrap data.
+        let jsonMediaPattern = #""(?:image|imageUrl|image_url|contentUrl|content_url|videoUrl|video_url|mediaUrl|media_url|fileUrl|file_url|original|originalUrl|large|full)"\s*:\s*"([^"]{6,5000})""#
+        if let jsonRegex = try? NSRegularExpression(pattern: jsonMediaPattern, options: [.caseInsensitive]) {
+            for match in jsonRegex.matches(in: normalizedHTML, range: fullRange) {
+                let raw = ns.substring(with: match.range(at: 1))
+                if let url = resolve(raw, relativeTo: pageURL) {
+                    results[url.absoluteString] = results[url.absoluteString] ??
+                        MediaCandidate(url: url, title: pageURL.host ?? "Media")
+                }
+            }
+        }
+
+        // CSS background-image URLs are used by some gallery tile layouts.
+        let cssPattern = #"url\(\s*['"]?([^'")\s]+)['"]?\s*\)"#
+        if let cssRegex = try? NSRegularExpression(pattern: cssPattern, options: [.caseInsensitive]) {
+            for match in cssRegex.matches(in: normalizedHTML, range: fullRange) {
+                let raw = ns.substring(with: match.range(at: 1))
+                if let url = resolve(raw, relativeTo: pageURL), isMediaLike(url) {
+                    results[url.absoluteString] = results[url.absoluteString] ??
+                        MediaCandidate(url: url, title: pageURL.host ?? "Media")
+                }
             }
         }
         return Array(results.values)
