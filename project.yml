@@ -8,9 +8,10 @@ targets:
     type: application
     platform: iOS
     sources:
-      - SluiceV2
-    resources:
-      - Sluice/Assets.xcassets
+      - path: SluiceV2
+        excludes:
+          - README.md
+      - path: Sluice/Assets.xcassets
     scheme: {}
     settings:
       base:
