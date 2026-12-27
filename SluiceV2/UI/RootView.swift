@@ -2,47 +2,53 @@ import SwiftUI
 import AVKit
 import Photos
 
+private enum SluiceStyle {
+    static let background = Color(red: 0.035, green: 0.04, blue: 0.05)
+    static let panel = Color(red: 0.075, green: 0.082, blue: 0.095)
+    static let muted = Color(red: 0.56, green: 0.59, blue: 0.64)
+    static let accent = Color(red: 0.72, green: 0.94, blue: 0.30)
+    static let line = Color.white.opacity(0.09)
+}
+
 struct SluiceRootView: View {
     @EnvironmentObject private var store: SluiceStore
     @State private var address = ""
     @State private var tab = 0
     @State private var showAdultConsent = false
     @State private var showAdd = false
-    @State private var isGrid = true
+    @State private var isGrid = false
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 720
+            let wide = geometry.size.width >= 760
             VStack(spacing: 0) {
                 header
                 if wide {
                     HStack(spacing: 0) {
-                        sidebar.frame(width: 190)
-                        Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
-                        content
+                        sidebar.frame(width: 210)
+                        Rectangle().fill(SluiceStyle.line).frame(width: 1)
+                        mainContent
                     }
                 } else {
-                    content
+                    mainContent
                     bottomBar
                 }
             }
-            .background(Color(red: 0.045, green: 0.05, blue: 0.055))
+            .background(SluiceStyle.background.ignoresSafeArea())
             .sheet(item: $store.selectedAsset) { asset in
-                MediaDetailView(asset: asset)
-                    .environmentObject(store)
+                MediaDetailView(asset: asset).environmentObject(store)
             }
-            .alert("Adult content", isPresented: $showAdultConsent) {
+            .sheet(isPresented: $showAdd) {
+                addSheet.presentationDetents([.medium])
+            }
+            .alert("Enter the adult area?", isPresented: $showAdultConsent) {
                 Button("Cancel", role: .cancel) {}
                 Button("I am 18 or older") {
                     store.adultConsent = true
                     store.selectedSpace = .adult
                 }
             } message: {
-                Text("The NSFW area may contain explicit adult material. Confirm that you are at least 18 and wish to continue.")
-            }
-            .sheet(isPresented: $showAdd) {
-                addSheet
-                    .presentationDetents([.medium])
+                Text("The 18+ library may contain explicit material. Continue only if you are at least 18.")
             }
         }
         .preferredColorScheme(.dark)
@@ -50,88 +56,327 @@ struct SluiceRootView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "water.waves").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color(red: 0.72, green: 0.94, blue: 0.30))
-            Text("SLUICE").font(.system(size: 15, weight: .bold, design: .rounded)).tracking(3)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10).fill(SluiceStyle.accent)
+                        .frame(width: 30, height: 30)
+                    Image(systemName: "drop.fill").font(.system(size: 14, weight: .black))
+                        .foregroundStyle(.black)
+                }
+                Text("sluice").font(.system(size: 25, weight: .heavy, design: .rounded))
+                    .tracking(-1.2)
+            }
             Spacer()
             Button { showAdd = true } label: {
-                Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                    .frame(width: 36, height: 36)
-                    .background(.white.opacity(0.08), in: Circle())
+                Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
+                    .foregroundStyle(.white)
+            }
+            Button { tab = 1 } label: {
+                Image(systemName: "heart").font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(.white)
             }
             if store.isCrawling {
-                Button("Stop") { store.stop() }.font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                Button { store.stop() } label: {
+                    Image(systemName: "stop.circle.fill").font(.system(size: 22))
+                        .foregroundStyle(.orange)
+                }
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .background(Color.black.opacity(0.25))
+        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 13)
+        .background(SluiceStyle.background)
+        .overlay(alignment: .bottom) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 8) {
+            spacePicker.padding(.bottom, 12)
             ForEach(0..<4) { index in navButton(index, compact: false) }
             Spacer()
-            Text(store.status).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(3)
-                .padding(12)
+            if store.isCrawling { ProgressView().tint(SluiceStyle.accent) }
+            Text(store.status).font(.system(size: 10)).foregroundStyle(SluiceStyle.muted)
+                .lineLimit(3).padding(10)
         }
-        .padding(12)
+        .padding(14)
+        .background(SluiceStyle.background)
     }
 
-    private var content: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                spaceButton(.safe)
-                spaceButton(.adult)
-                Spacer()
-                Text("\(store.visibleAssets.count) ITEMS").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 16)
-            HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search titles, URLs…", text: $store.search)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button { isGrid.toggle() } label: {
-                    Image(systemName: isGrid ? "rectangle.grid.2x2" : "rectangle.stack")
-                        .foregroundStyle(Color(red: 0.72, green: 0.94, blue: 0.30))
-                }
-            }
-            .padding(12).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, 16)
-
+    private var mainContent: some View {
+        VStack(spacing: 0) {
             if tab == 2 {
                 sourceList
             } else if tab == 3 {
                 settingsView
             } else {
-                ScrollView {
-                    let shown = tab == 1 ? store.visibleAssets.filter(\.isFavourite) : store.visibleAssets
-                    if isGrid {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 8)], spacing: 8) {
-                            ForEach(shown) { asset in
-                                Button { store.selectedAsset = asset } label: { MediaTile(asset: asset) }
-                                    .buttonStyle(.plain)
-                            }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if tab == 0 {
+                            if !store.sources.isEmpty { sourceStrip }
+                            feedToolbar
+                        } else {
+                            savedHeading
                         }
-                        .padding(.horizontal, 12).padding(.bottom, 24)
-                    } else {
-                        LazyVStack(spacing: 16) {
-                            ForEach(shown) { asset in
-                                Button { store.selectedAsset = asset } label: { MediaFeedCard(asset: asset) }
-                                    .buttonStyle(.plain)
-                            }
+                        if isGrid && tab == 0 {
+                            mediaGrid
+                        } else {
+                            mediaFeed
                         }
-                        .padding(.horizontal, 14).padding(.bottom, 24)
                     }
+                    .padding(.bottom, 20)
                 }
                 .overlay {
-                    if store.visibleAssets.isEmpty {
-                        ContentUnavailableView("Nothing discovered yet", systemImage: "rectangle.stack",
-                                               description: Text("Add a site to scan for images, GIFs and videos."))
-                    }
+                    if displayedAssets.isEmpty { emptyState }
                 }
             }
         }
-        .padding(.top, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(SluiceStyle.background)
+    }
+
+    private var spacePicker: some View {
+        HStack(spacing: 5) {
+            spaceButton(.safe)
+            spaceButton(.adult)
+        }
+        .padding(4)
+        .background(.white.opacity(0.055), in: Capsule())
+    }
+
+    private var sourceStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 17) {
+                Button { showAdd = true } label: {
+                    VStack(spacing: 7) {
+                        ZStack {
+                            Circle().strokeBorder(SluiceStyle.accent, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                                .frame(width: 62, height: 62)
+                            Image(systemName: "plus").font(.system(size: 22, weight: .medium))
+                                .foregroundStyle(SluiceStyle.accent)
+                        }
+                        Text("Add site").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                    }
+                }.buttonStyle(.plain)
+
+                ForEach(store.sources.filter { $0.space == store.selectedSpace }) { source in
+                    Button { store.startCrawl(source) } label: {
+                        VStack(spacing: 7) {
+                            ZStack {
+                                Circle().stroke(
+                                    LinearGradient(colors: [SluiceStyle.accent, Color(red: 0.32, green: 0.72, blue: 0.9), .purple],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    lineWidth: 2.5
+                                ).frame(width: 66, height: 66)
+                                Circle().fill(SluiceStyle.panel).frame(width: 58, height: 58)
+                                Text(String((source.url.host ?? "S").prefix(1)).uppercased())
+                                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                                    .foregroundStyle(SluiceStyle.accent)
+                            }
+                            Text(source.url.host?.replacingOccurrences(of: "www.", with: "") ?? "Website")
+                                .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                                .lineLimit(1).frame(width: 76)
+                        }
+                    }.buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 15).padding(.bottom, 14)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
+    }
+
+    private var feedToolbar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(SluiceStyle.muted)
+                TextField("Search your library", text: $store.search)
+                    .font(.system(size: 13)).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            .padding(.horizontal, 12).frame(height: 40)
+            .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            Button { isGrid.toggle() } label: {
+                Image(systemName: isGrid ? "rectangle.portrait" : "square.grid.2x2")
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .padding(.horizontal, 15).padding(.vertical, 12)
+    }
+
+    private var savedHeading: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Your collection").font(.system(size: 23, weight: .bold, design: .rounded))
+            Text("The media you’ve kept close.")
+                .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
+        }
+        .padding(.horizontal, 17).padding(.top, 20).padding(.bottom, 14)
+    }
+
+    private var displayedAssets: [MediaAsset] {
+        let assets = tab == 1 ? store.visibleAssets.filter(\.isFavourite) : store.visibleAssets
+        return assets
+    }
+
+    private var mediaFeed: some View {
+        LazyVStack(spacing: 18) {
+            ForEach(displayedAssets) { asset in
+                MediaFeedPost(asset: asset)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 3)
+    }
+
+    private var mediaGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3)], spacing: 3) {
+            ForEach(displayedAssets) { asset in
+                Button { store.selectedAsset = asset } label: {
+                    MediaGridCell(asset: asset)
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 3)
+        .padding(.top, 2)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: tab == 1 ? "heart" : "sparkles")
+                .font(.system(size: 35, weight: .light)).foregroundStyle(SluiceStyle.accent)
+            Text(tab == 1 ? "Nothing saved yet" : "Your feed starts here")
+                .font(.system(size: 19, weight: .semibold, design: .rounded))
+            Text(tab == 1 ? "Tap the heart on anything you want to keep." : "Add a website and Sluice will find its images, GIFs and videos.")
+                .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
+                .multilineTextAlignment(.center).frame(maxWidth: 260)
+            Button { showAdd = true } label: {
+                Text("Add your first site").font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.black).padding(.horizontal, 18).padding(.vertical, 11)
+                    .background(SluiceStyle.accent, in: Capsule())
+            }.padding(.top, 4)
+        }
+        .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var sourceList: some View {
+        List {
+            Section {
+                ForEach(store.sources.filter { $0.space == store.selectedSpace }) { source in
+                    HStack(spacing: 12) {
+                        Circle().fill(SluiceStyle.panel).frame(width: 42, height: 42)
+                            .overlay(Text(String((source.url.host ?? "S").prefix(1)).uppercased())
+                                .font(.system(size: 16, weight: .bold)).foregroundStyle(SluiceStyle.accent))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(source.url.host ?? source.url.absoluteString).font(.system(size: 13, weight: .semibold))
+                            Text("\(source.itemCount) items · \(source.url.path.isEmpty ? "Homepage" : source.url.path)")
+                                .font(.system(size: 10)).foregroundStyle(SluiceStyle.muted).lineLimit(1)
+                        }
+                        Spacer()
+                        Button { store.startCrawl(source) } label: {
+                            Image(systemName: "arrow.clockwise").foregroundStyle(SluiceStyle.accent)
+                                .padding(9).background(SluiceStyle.accent.opacity(0.12), in: Circle())
+                        }
+                        Button(role: .destructive) { store.removeSource(source) } label: {
+                            Image(systemName: "trash").foregroundStyle(.secondary)
+                        }
+                    }
+                    .listRowBackground(SluiceStyle.panel)
+                }
+            } header: {
+                Text("YOUR SITES").foregroundStyle(SluiceStyle.muted)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(SluiceStyle.background)
+        .overlay(alignment: .topTrailing) {
+            Button { showAdd = true } label: {
+                Label("Add site", systemImage: "plus").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SluiceStyle.accent).padding()
+            }
+        }
+    }
+
+    private var settingsView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Settings").font(.system(size: 26, weight: .bold, design: .rounded))
+                settingsRow("Appearance", detail: "Dark, low-glare interface", icon: "moon.stars")
+                settingsRow("Library", detail: "Your discovery history is stored on this device", icon: "square.stack.3d.up")
+                settingsRow("Backup", detail: "Cloud backup and multi-drive restore are coming later", icon: "icloud")
+                settingsRow("Discovery", detail: store.status, icon: "waveform.path")
+            }.padding(18)
+        }
+    }
+
+    private func settingsRow(_ title: String, detail: String, icon: String) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(SluiceStyle.accent)
+                .frame(width: 40, height: 40).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(SluiceStyle.muted)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(SluiceStyle.muted)
+        }
+        .padding(12).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+    }
+
+    private var addSheet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Add a website").font(.system(size: 23, weight: .bold, design: .rounded))
+                Spacer()
+                Button { showAdd = false } label: {
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(SluiceStyle.muted).padding(9).background(.white.opacity(0.08), in: Circle())
+                }
+            }
+            TextField("https://example.com/gallery", text: $address)
+                .font(.system(size: 14)).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(14).background(SluiceStyle.panel, in: RoundedRectangle(cornerRadius: 13))
+            HStack(spacing: 7) {
+                Image(systemName: "folder").foregroundStyle(SluiceStyle.accent)
+                Text("Adding to the \(store.selectedSpace.title) collection")
+                    .font(.system(size: 12)).foregroundStyle(SluiceStyle.muted)
+            }
+            Button {
+                let value = address
+                address = ""
+                showAdd = false
+                store.addSource(value)
+            } label: {
+                Text("Add site and scan").font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.black).frame(maxWidth: .infinity).padding(15)
+                    .background(SluiceStyle.accent, in: RoundedRectangle(cornerRadius: 13))
+            }
+            Spacer()
+        }
+        .padding(22).padding(.top, 8)
+        .background(SluiceStyle.background.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<4) { index in navButton(index, compact: true) }
+        }
+        .padding(.top, 8).padding(.bottom, 4)
+        .background(SluiceStyle.background)
+        .overlay(alignment: .top) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
+    }
+
+    private func navButton(_ index: Int, compact: Bool) -> some View {
+        let names = ["Home", "Saved", "Sites", "Settings"]
+        let symbols = ["house.fill", "heart", "globe", "person.crop.circle"]
+        return Button { tab = index } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbols[index]).font(.system(size: compact ? 19 : 17, weight: .medium))
+                if compact { Text(names[index]).font(.system(size: 9, weight: .medium)) }
+                else { Text(names[index]).font(.system(size: 12, weight: .medium)) }
+            }
+            .foregroundStyle(tab == index ? SluiceStyle.accent : SluiceStyle.muted)
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(tab == index ? SluiceStyle.accent.opacity(0.07) : .clear,
+                        in: RoundedRectangle(cornerRadius: 12))
+        }.buttonStyle(.plain)
     }
 
     private func spaceButton(_ space: ContentSpace) -> some View {
@@ -139,124 +384,137 @@ struct SluiceRootView: View {
             if space == .adult && !store.adultConsent { showAdultConsent = true }
             else { store.selectedSpace = space }
         } label: {
-            Text(space.title).font(.system(size: 11, weight: .bold, design: .rounded))
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(store.selectedSpace == space ? Color(red: 0.72, green: 0.94, blue: 0.30).opacity(0.18) : .white.opacity(0.06), in: Capsule())
-                .foregroundStyle(store.selectedSpace == space ? Color(red: 0.72, green: 0.94, blue: 0.30) : .secondary)
-        }
-    }
-
-    private var sourceList: some View {
-        List {
-            ForEach(store.sources.filter { $0.space == store.selectedSpace }) { source in
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(source.url.host ?? source.url.absoluteString).font(.subheadline.weight(.semibold))
-                    Text(source.url.path.isEmpty ? "/" : source.url.path).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Text("\(source.itemCount) items").font(.caption2).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Scan") { store.startCrawl(source) }.font(.caption)
-                        Button(role: .destructive) { store.removeSource(source) } label: { Image(systemName: "trash") }
-                    }
-                }.listRowBackground(Color.white.opacity(0.04))
-            }
-        }.scrollContentBackground(.hidden)
-    }
-
-    private var settingsView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("LOCAL LIBRARY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            Text("Your discovery history and favourites are stored on this device. Cloud backup and multi-drive restore are not part of this first V2 build yet.")
-                .font(.subheadline).foregroundStyle(.secondary)
-            Text(store.status).font(.caption.monospaced()).foregroundStyle(.secondary)
-            Spacer()
-        }.padding(20)
-    }
-
-    private var addSheet: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Add a website").font(.title2.bold())
-            TextField("https://example.com/gallery", text: $address)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(13).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-            Text("The site will be added to the selected \(store.selectedSpace.title) area.")
-                .font(.caption).foregroundStyle(.secondary)
-            Button {
-                let value = address
-                address = ""
-                showAdd = false
-                store.addSource(value)
-            } label: {
-                Text("Add site and scan").frame(maxWidth: .infinity).padding(14)
-                    .background(Color(red: 0.72, green: 0.94, blue: 0.30), in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(.black).fontWeight(.bold)
-            }
-            Spacer()
-        }.padding(22).background(Color(red: 0.06, green: 0.065, blue: 0.07))
-    }
-
-    private var bottomBar: some View {
-        HStack(spacing: 0) {
-            ForEach(0..<4) { index in navButton(index, compact: true) }
-        }
-        .padding(.top, 8).padding(.bottom, 5)
-        .background(.ultraThinMaterial)
-    }
-
-    private func navButton(_ index: Int, compact: Bool) -> some View {
-        let names = ["Browse", "Saved", "Sites", "Settings"]
-        let symbols = ["square.grid.2x2", "star", "globe", "slider.horizontal.3"]
-        return Button { tab = index } label: {
-            VStack(spacing: 5) {
-                Image(systemName: symbols[index]).font(.system(size: compact ? 17 : 15))
-                if compact { Text(names[index]).font(.system(size: 9, weight: .medium)) }
-            }
-            .foregroundStyle(tab == index ? Color(red: 0.72, green: 0.94, blue: 0.30) : .secondary)
-            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            Text(space.title).font(.system(size: 10, weight: .bold))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(store.selectedSpace == space ? SluiceStyle.accent : .clear, in: Capsule())
+                .foregroundStyle(store.selectedSpace == space ? .black : SluiceStyle.muted)
         }.buttonStyle(.plain)
     }
 }
 
-private struct MediaTile: View {
+private struct MediaFeedPost: View {
+    @EnvironmentObject private var store: SluiceStore
     let asset: MediaAsset
+    @State private var showDownloadMessage = false
+
+    private var sourceName: String {
+        store.sources.first(where: { $0.id == asset.sourceID })?.url.host ?? "Website"
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if asset.kind == .gif {
-                        AnimatedGIFView(url: asset.url)
-                    } else {
-                        AsyncImage(url: asset.kind == .video ? nil : asset.url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFill() }
-                            else { Rectangle().fill(.white.opacity(0.06)).overlay(Image(systemName: "photo").foregroundStyle(.secondary)) }
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().fill(SluiceStyle.panel).frame(width: 37, height: 37)
+                    Text(String(sourceName.prefix(1)).uppercased())
+                        .font(.system(size: 14, weight: .bold)).foregroundStyle(SluiceStyle.accent)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sourceName).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(asset.kind.rawValue.uppercased() + " · " + asset.discoveredAt.formatted(date: .abbreviated, time: .omitted))
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(SluiceStyle.muted)
+                }
+                Spacer()
+                Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(SluiceStyle.muted)
+            }
+            .padding(.horizontal, 4).padding(.vertical, 10)
+
+            Button { store.selectedAsset = asset } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    mediaPreview
+                        .frame(maxWidth: .infinity).frame(height: 390)
+                        .background(SluiceStyle.panel).clipped()
+                    if asset.kind == .video {
+                        Image(systemName: "play.fill").font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white).padding(13).background(.black.opacity(0.55), in: Circle())
+                            .padding(14)
+                    } else if asset.kind == .gif {
+                        Text("GIF").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 5)
+                            .background(.black.opacity(0.65), in: Capsule()).padding(12)
                     }
                 }
-                .frame(height: 170).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
-                Image(systemName: asset.kind == .video ? "play.fill" : asset.kind == .gif ? "livephoto" : "photo")
-                    .font(.system(size: 10, weight: .bold)).padding(7)
-                    .background(.black.opacity(0.65), in: Circle()).padding(8)
             }
-            Text(asset.title).font(.system(size: 11, weight: .medium)).lineLimit(2).foregroundStyle(.white.opacity(0.82))
+            .buttonStyle(.plain)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+
+            HStack(spacing: 18) {
+                Button { store.toggleFavourite(asset) } label: {
+                    Image(systemName: asset.isFavourite ? "heart.fill" : "heart")
+                        .foregroundStyle(asset.isFavourite ? .pink : .white)
+                }
+                Button { store.selectedAsset = asset } label: {
+                    Image(systemName: "arrow.down.to.line").foregroundStyle(.white)
+                }
+                ShareLink(item: asset.url) {
+                    Image(systemName: "paperplane").foregroundStyle(.white)
+                }
+                Spacer()
+                Button { store.toggleFavourite(asset) } label: {
+                    Image(systemName: asset.isFavourite ? "bookmark.fill" : "bookmark")
+                        .foregroundStyle(asset.isFavourite ? SluiceStyle.accent : .white)
+                }
+            }
+            .font(.system(size: 19, weight: .regular))
+            .padding(.horizontal, 5).padding(.top, 11).padding(.bottom, 8)
+
+            Text(asset.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                .lineLimit(2).padding(.horizontal, 5)
+            Text(asset.url.host ?? asset.url.absoluteString)
+                .font(.system(size: 10)).foregroundStyle(SluiceStyle.muted)
+                .lineLimit(1).padding(.horizontal, 5).padding(.top, 4).padding(.bottom, 13)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(SluiceStyle.line).frame(height: 0.5) }
+    }
+
+    @ViewBuilder private var mediaPreview: some View {
+        if asset.kind == .video {
+            ZStack {
+                Rectangle().fill(SluiceStyle.panel)
+                VStack(spacing: 9) {
+                    Image(systemName: "play.rectangle").font(.system(size: 34, weight: .light))
+                    Text("VIDEO").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(2)
+                }.foregroundStyle(SluiceStyle.muted)
+            }
+        } else if asset.kind == .gif {
+            AnimatedGIFView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            AsyncImage(url: asset.url) { phase in
+                if let image = phase.image { image.resizable().scaledToFit() }
+                else if phase.error != nil {
+                    Image(systemName: "photo").font(.system(size: 30)).foregroundStyle(SluiceStyle.muted)
+                } else { ProgressView().tint(SluiceStyle.accent) }
+            }
         }
     }
 }
 
-private struct MediaFeedCard: View {
+private struct MediaGridCell: View {
     let asset: MediaAsset
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            MediaTile(asset: asset)
-                .frame(maxWidth: .infinity)
-            HStack {
-                Text(asset.title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                Spacer()
-                Text(asset.kind.rawValue.uppercased()).font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color(red: 0.72, green: 0.94, blue: 0.30))
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if asset.kind == .gif {
+                    AnimatedGIFView(url: asset.url)
+                } else if asset.kind == .video {
+                    Rectangle().fill(SluiceStyle.panel)
+                        .overlay(Image(systemName: "play.rectangle").font(.system(size: 25)).foregroundStyle(SluiceStyle.muted))
+                } else {
+                    AsyncImage(url: asset.url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() }
+                        else { Rectangle().fill(SluiceStyle.panel).overlay(ProgressView().tint(SluiceStyle.accent)) }
+                    }
+                }
+            }
+            .frame(height: 145).frame(maxWidth: .infinity).clipped()
+            if asset.kind == .video || asset.kind == .gif {
+                Image(systemName: asset.kind == .video ? "play.fill" : "livephoto")
+                    .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .padding(7).background(.black.opacity(0.6), in: Circle()).padding(7)
             }
         }
-        .padding(10)
-        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 }
 
@@ -271,19 +529,17 @@ private struct MediaDetailView: View {
         NavigationStack {
             VStack(spacing: 12) {
                 if asset.kind == .video {
-                    VideoPlayer(player: AVPlayer(url: asset.url))
-                        .aspectRatio(contentMode: .fit)
+                    VideoPlayer(player: AVPlayer(url: asset.url)).aspectRatio(contentMode: .fit)
                 } else if asset.kind == .gif {
-                    AnimatedGIFView(url: asset.url)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    AnimatedGIFView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     AsyncImage(url: asset.url) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
-                        else { ProgressView() }
+                        else { ProgressView().tint(SluiceStyle.accent) }
                     }
                 }
                 if !transferMessage.isEmpty {
-                    Text(transferMessage).font(.caption).foregroundStyle(.secondary)
+                    Text(transferMessage).font(.caption).foregroundStyle(SluiceStyle.muted)
                         .multilineTextAlignment(.center).padding(.horizontal)
                 }
                 Spacer(minLength: 0)
@@ -294,7 +550,7 @@ private struct MediaDetailView: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { store.toggleFavourite(asset) } label: {
-                        Image(systemName: asset.isFavourite ? "star.fill" : "star")
+                        Image(systemName: asset.isFavourite ? "heart.fill" : "heart")
                     }
                     Button { download() } label: { Image(systemName: "arrow.down.to.line") }
                     if let downloadedFile {
