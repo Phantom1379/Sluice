@@ -58,7 +58,10 @@ actor CrawlEngine {
             let document = AdFilter.stripNoise(raw)
             var found = extractor.candidates(in: document, pageURL: node.url)
 
-            if found.count < 3, !Task.isCancelled {
+            // Static HTML can contain only age-gate/consent thumbnails while real media
+            // is injected by JavaScript, lazy loading, embedded players or CDN requests.
+            // Always inspect the rendered page instead of trusting the static candidate count.
+            if !Task.isCancelled {
                 await onProgress(CrawlProgress(status: "rendering page \(pages)",
                                                pagesVisited: pages, itemsFound: items.count))
                 let rendered = await WebKitHarvester.shared.harvest(node.url)
