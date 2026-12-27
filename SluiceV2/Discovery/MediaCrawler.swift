@@ -128,10 +128,11 @@ actor MediaCrawler {
         request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1", forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml,*/*;q=0.8", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-              data.count < 15_000_000,
-              (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased() as String,
-              mime.contains("text/html") || mime.contains("application/xhtml+xml") || mime.isEmpty else { return nil }
+              let http = response as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              data.count < 15_000_000 else { return nil }
+        let mime = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+        guard mime.contains("text/html") || mime.contains("application/xhtml+xml") || mime.isEmpty else { return nil }
         return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
 }
