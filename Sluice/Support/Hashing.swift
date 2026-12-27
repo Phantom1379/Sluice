@@ -23,8 +23,7 @@ enum URLNormalizer {
     }
 
     static func canonical(_ url: URL) -> String {
-        var text = url.absoluteString
-        if text.hasSuffix("/") { text.removeLast() }
-        return text.lowercased()
+        // Preserve path case and query parameters: signed CDN URLs are often case-sensitive.
+        return url.absoluteString
     }
 }
