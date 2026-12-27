@@ -34,3 +34,25 @@ struct LibrarySnapshot: Codable {
     var sources: [MediaSource] = []
     var assets: [MediaAsset] = []
 }
+
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SluiceBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+
+    init(data: Data = Data()) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
