@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: sluice-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ipa:
     runs-on: xcode-27
