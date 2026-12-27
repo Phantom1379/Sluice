@@ -25,6 +25,25 @@ final class RenderedPageHarvester {
             catch { webView.stopLoading(); return "" }
         }
 
+        let ageGateScript = """
+        (function() {
+          var rx = /^(enter|i am 18|i'm 18|18\\+|over 18|yes, i am|continue|agree|accept|confirm|proceed)/i;
+          var nodes = document.querySelectorAll('button, a, input[type="button"], input[type="submit"]');
+          var clicked = 0;
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            var txt = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
+            if (txt.length > 0 && txt.length <= 36 && rx.test(txt)) {
+              try { el.click(); clicked++; } catch (e) {}
+            }
+          }
+          return clicked;
+        })();
+        """
+        _ = try? await webView.evaluateJavaScript(ageGateScript)
+        do { try await Task.sleep(for: .milliseconds(450)) }
+        catch { webView.stopLoading(); return "" }
+
         // Let deferred scripts and lazy image loaders run, then traverse the
         // document to trigger below-the-fold media.
         for step in 0...4 {
