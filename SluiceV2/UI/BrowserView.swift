@@ -113,7 +113,7 @@ private final class SluiceBrowserController: ObservableObject {
               }
               window.scrollTo(0, oldY);
               collect();
-              return Array.from(found);
+              return JSON.stringify(Array.from(found));
             })();
             """
             do {
