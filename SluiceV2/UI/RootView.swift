@@ -679,8 +679,10 @@ private struct MediaFeedPost: View {
                     Text("VIDEO").font(.system(size: 9, weight: .bold, design: .rounded)).tracking(2)
                 }.foregroundStyle(SluiceStyle.muted)
             }
-        } else if asset.kind == .gif {
+        } else if asset.kind == .gif || ["apng", "webp"].contains(asset.url.pathExtension.lowercased()) {
             AnimatedGIFView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if asset.url.pathExtension.lowercased() == "svg" {
+            SVGMediaView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             AsyncImage(url: asset.url) { phase in
                 if let image = phase.image { image.resizable().scaledToFit() }
@@ -698,8 +700,10 @@ private struct MediaGridCell: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
-                if asset.kind == .gif {
+                if asset.kind == .gif || ["apng", "webp"].contains(asset.url.pathExtension.lowercased()) {
                     AnimatedGIFView(url: asset.url)
+                } else if asset.url.pathExtension.lowercased() == "svg" {
+                    SVGMediaView(url: asset.url)
                 } else if asset.kind == .video {
                     Rectangle().fill(SluiceStyle.panel)
                         .overlay(Image(systemName: "play.rectangle").font(.system(size: 25)).foregroundStyle(SluiceStyle.muted))
@@ -733,8 +737,10 @@ private struct MediaDetailView: View {
             VStack(spacing: 12) {
                 if asset.kind == .video {
                     VideoPlayer(player: AVPlayer(url: asset.url)).aspectRatio(contentMode: .fit)
-                } else if asset.kind == .gif {
+                } else if asset.kind == .gif || ["apng", "webp"].contains(asset.url.pathExtension.lowercased()) {
                     AnimatedGIFView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if asset.url.pathExtension.lowercased() == "svg" {
+                    SVGMediaView(url: asset.url).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     AsyncImage(url: asset.url) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
