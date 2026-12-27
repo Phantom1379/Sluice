@@ -4,11 +4,11 @@ import Photos
 import UniformTypeIdentifiers
 
 private enum SluiceStyle {
-    static let background = Color(red: 0.035, green: 0.04, blue: 0.05)
-    static let panel = Color(red: 0.075, green: 0.082, blue: 0.095)
-    static let muted = Color(red: 0.56, green: 0.59, blue: 0.64)
+    static let background = Color(uiColor: .systemBackground)
+    static let panel = Color(uiColor: .secondarySystemBackground)
+    static let muted = Color(uiColor: .secondaryLabel)
     static let accent = Color(red: 0.72, green: 0.94, blue: 0.30)
-    static let line = Color.white.opacity(0.09)
+    static let line = Color(uiColor: .separator).opacity(0.45)
 }
 
 struct SluiceRootView: View {
@@ -116,7 +116,7 @@ struct SluiceRootView: View {
                 Spacer()
                 Button { showAdd = true } label: {
                     Image(systemName: "plus.app").font(.system(size: 23, weight: .regular))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                 }
                 Button { tab = 1 } label: {
                     Image(systemName: "heart").font(.system(size: 22, weight: .regular))
@@ -169,7 +169,7 @@ struct SluiceRootView: View {
         .padding(.horizontal, 8)
         .padding(.top, 10)
         .frame(maxHeight: .infinity)
-        .background(Color.black)
+        .background(SluiceStyle.panel)
         .overlay(alignment: .leading) { Rectangle().fill(SluiceStyle.line).frame(width: 0.5) }
     }
 
@@ -235,7 +235,7 @@ struct SluiceRootView: View {
             spaceButton(.adult)
         }
         .padding(4)
-        .background(.white.opacity(0.055), in: Capsule())
+        .background(.primary.opacity(0.055), in: Capsule())
     }
 
     private var sourceStrip: some View {
