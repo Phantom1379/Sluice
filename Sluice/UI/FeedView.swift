@@ -5,9 +5,9 @@ enum FeedPresentation: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .feed: "rectangle.portrait"
+        case .feed: "rectangle.stack"
         case .grid: "square.grid.2x2"
-        case .single: "rectangle.portrait.fill"
+        case .single: "rectangle.portrait"
         }
     }
     var accessibilityName: String {
