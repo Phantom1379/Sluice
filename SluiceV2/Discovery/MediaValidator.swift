@@ -1,6 +1,8 @@
 import Foundation
 
 struct MediaValidator {
+    static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1"
+
     func validate(_ url: URL, referer: URL) async -> MediaKind? {
         var head = URLRequest(url: url, timeoutInterval: 14)
         head.httpMethod = "HEAD"
@@ -78,8 +80,7 @@ struct MediaValidator {
     }
 
     private func applyHeaders(to request: inout URLRequest, referer: URL) {
-        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1",
-                         forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
     }
