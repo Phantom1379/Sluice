@@ -222,9 +222,15 @@ private struct MediaTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ZStack(alignment: .bottomTrailing) {
-                AsyncImage(url: asset.kind == .video ? nil : asset.url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
-                    else { Rectangle().fill(.white.opacity(0.06)).overlay(Image(systemName: "photo").foregroundStyle(.secondary)) }
+                Group {
+                    if asset.kind == .gif {
+                        AnimatedGIFView(url: asset.url)
+                    } else {
+                        AsyncImage(url: asset.kind == .video ? nil : asset.url) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() }
+                            else { Rectangle().fill(.white.opacity(0.06)).overlay(Image(systemName: "photo").foregroundStyle(.secondary)) }
+                        }
+                    }
                 }
                 .frame(height: 170).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                 Image(systemName: asset.kind == .video ? "play.fill" : asset.kind == .gif ? "livephoto" : "photo")
@@ -267,6 +273,9 @@ private struct MediaDetailView: View {
                 if asset.kind == .video {
                     VideoPlayer(player: AVPlayer(url: asset.url))
                         .aspectRatio(contentMode: .fit)
+                } else if asset.kind == .gif {
+                    AnimatedGIFView(url: asset.url)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     AsyncImage(url: asset.url) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
