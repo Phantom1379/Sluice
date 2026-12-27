@@ -17,6 +17,7 @@ struct SluiceRootView: View {
     @State private var showAdultConsent = false
     @State private var showAdd = false
     @State private var isGrid = false
+    @State private var usesControlRail = false
     @AppStorage("sluice.defaultGrid") private var defaultGrid = false
     @AppStorage("sluice.showWebsiteShortcuts") private var showWebsiteShortcuts = true
     @State private var viewportWidth: CGFloat = 390
@@ -74,7 +75,13 @@ struct SluiceRootView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear { isGrid = defaultGrid }
+        .onAppear {
+            isGrid = defaultGrid
+            usesControlRail = geometry.size.width >= 350 && geometry.size.width < 760
+        }
+        .onChange(of: geometry.size.width) { _, width in
+            usesControlRail = width >= 350 && width < 760
+        }
     }
 
     private var header: some View {
@@ -258,12 +265,14 @@ struct SluiceRootView: View {
 
     private var feedToolbar: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                spaceButton(.safe)
-                spaceButton(.adult)
+            if !usesControlRail {
+                HStack(spacing: 4) {
+                    spaceButton(.safe)
+                    spaceButton(.adult)
+                }
+                .padding(3)
+                .background(.white.opacity(0.055), in: Capsule())
             }
-            .padding(3)
-            .background(.white.opacity(0.055), in: Capsule())
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(SluiceStyle.muted)
                 TextField("Search your library", text: $store.search)
