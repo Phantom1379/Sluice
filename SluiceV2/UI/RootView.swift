@@ -49,8 +49,8 @@ struct SluiceRootView: View {
                             header
                             mainContent
                         }
-                        .frame(width: max(0, geometry.size.width - fold.maxX),
-                               maxHeight: .infinity)
+                        .frame(width: max(0, geometry.size.width - fold.maxX))
+                        .frame(maxHeight: .infinity)
                     }
                 } else if outerLayout {
                     HStack(spacing: 0) {
