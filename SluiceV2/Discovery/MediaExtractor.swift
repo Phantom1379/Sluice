@@ -1,6 +1,6 @@
 import Foundation
 
-struct MediaCandidate: Hashable {
+struct MediaCandidate: Hashable, Sendable {
     let url: URL
     let title: String
 }
