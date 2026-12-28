@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
-    @EnvironmentObject private var models: ModelStore
     @State private var confirming = false
     @AppStorage("ignoreRobots") private var ignoreRobots = false
     @AppStorage("privacyBlur") private var privacyBlur = true
@@ -37,28 +36,6 @@ struct SettingsView: View {
                     Text("covers the display when switching apps or locking your phone.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
                 }
-                section("intelligence") {
-                    Toggle(isOn: $store.useAI) {
-                        Text("uncensored local ai").font(Theme.mono(11)).foregroundStyle(Theme.fg)
-                    }
-                    .tint(Theme.accent)
-
-                    Text("an on-device abliterated model labels ambiguous items and expands searches without censorship. it never uses a network. one model downloads at a time; extra taps queue in order.")
-                        .font(Theme.mono(9)).foregroundStyle(Theme.faint)
-
-                    ForEach(AIModel.catalog) { model in
-                        modelRow(model)
-                    }
-
-                    if let error = models.error {
-                        Text(error).font(Theme.mono(9)).foregroundStyle(Theme.accent)
-                    }
-
-                    if store.useAI, models.installed == nil {
-                        Text("no model installed — download one to enable ai").font(Theme.mono(9))
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
                 section("storage") {
                     Button { Task { await ImageLoader.shared.clearDisk() } } label: {
                         Text("clear image cache").font(Theme.mono(11)).foregroundStyle(Theme.accent)
@@ -68,8 +45,8 @@ struct SettingsView: View {
                     }
                 }
                 section("about") {
-                    Text("sluice 2.1 · iphone duo edition").font(Theme.mono(10)).foregroundStyle(Theme.muted)
-                    Text("gifs, images and video. ads and page chrome are filtered out; media stays uncensored and private.")
+                    Text("sluice 2.6 · iphone duo edition").font(Theme.mono(10)).foregroundStyle(Theme.muted)
+                    Text("gifs, images and video. known ad networks are filtered; media discovery remains broad and deterministic.")
                         .font(Theme.mono(9)).foregroundStyle(Theme.faint)
                 }
             }
@@ -79,45 +56,6 @@ struct SettingsView: View {
         .alert("Delete everything?", isPresented: $confirming) {
             Button("Delete", role: .destructive) { store.wipe() }
             Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    private func modelRow(_ model: AIModel) -> some View {
-        let isInstalled = models.installed == model.id
-        let isActive = models.downloadingID == model.id
-        let isQueued = models.queuedIDs.contains(model.id)
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(model.name).font(Theme.mono(11))
-                        .foregroundStyle(isInstalled ? Theme.accent : Theme.fg)
-                    Text("\(model.detail) · \(model.sizeLabel)").font(Theme.mono(9))
-                        .foregroundStyle(Theme.faint)
-                }
-                Spacer()
-                if isInstalled {
-                    Button { models.remove(model) } label: {
-                        Text("remove").font(Theme.mono(9)).foregroundStyle(Theme.faint)
-                    }
-                } else if isActive {
-                    Text("\(Int(models.progress * 100))%").font(Theme.mono(9)).foregroundStyle(Theme.accent)
-                } else if isQueued {
-                    Text("queued").font(Theme.mono(9)).foregroundStyle(Theme.faint)
-                } else {
-                    Button { models.download(model) } label: {
-                        Text("get").font(Theme.mono(9, .medium)).foregroundStyle(Theme.bg)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Theme.accent).clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-                }
-            }
-            if isActive {
-                GeometryReader { geo in
-                    Rectangle().fill(Theme.accent)
-                        .frame(width: geo.size.width * models.progress, height: 2)
-                }
-                .frame(height: 2)
-            }
         }
     }
 

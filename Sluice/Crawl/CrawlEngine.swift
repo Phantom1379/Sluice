@@ -16,7 +16,6 @@ actor CrawlEngine {
     func crawl(
         source: Source,
         budget: Int,
-        useAI: Bool,
         onProgress: @Sendable (CrawlProgress) async -> Void,
         onBatch: @Sendable ([GifItem]) async -> Void
     ) async -> [GifItem] {
@@ -43,8 +42,7 @@ actor CrawlEngine {
 
         var results: [GifItem] = []
         var visited = Set<String>()
-        var pageCount: [String: Int] = [:]
-        var items: [String: GifItem] = [:]
+            var items: [String: GifItem] = [:]
         var pages = 0
         var seenMotion = false
 
@@ -65,7 +63,7 @@ actor CrawlEngine {
             try? await Task.sleep(for: .milliseconds(350))
 
             guard let raw = await fetch(node.url) else { continue }
-            let stripped = AdFilter.stripNoise(raw)
+            let stripped = raw
 
             var found = extractor.candidates(in: stripped, pageURL: node.url)
             if found.count < 3 || (!seenMotion && pages <= 5), !Task.isCancelled {
@@ -75,7 +73,7 @@ actor CrawlEngine {
                     itemsFound: items.count
                 ))
                 let rendered = await WebKitHarvester.shared.harvest(node.url)
-                found += extractor.candidates(in: AdFilter.stripNoise(rendered), pageURL: node.url)
+                found += extractor.candidates(in: rendered, pageURL: node.url)
             }
             var seenURL = Set<String>()
             found = found.filter { seenURL.insert(URLNormalizer.canonical($0.url)).inserted }
@@ -85,7 +83,6 @@ actor CrawlEngine {
 
             let pending = found.prefix(160).filter { candidate in
                 let key = URLNormalizer.canonical(candidate.url)
-                pageCount[key, default: 0] += 1
                 return items[key] == nil
             }
 
@@ -95,34 +92,27 @@ actor CrawlEngine {
                 if Task.isCancelled { break }
                 let slice = Array(pending[startIdx..<min(startIdx + batchSize, pending.count)])
                 let pageURL = node.url
-                let validated = await withTaskGroup(of: (Candidate, MediaKind, AIVerdict?).self) { group in
+                let validated = await withTaskGroup(of: (Candidate, MediaKind?).self) { group in
                     for candidate in slice {
                         group.addTask {
-                            let ambiguous = candidate.title == nil || candidate.title!.count < 4
-                            var verdict: AIVerdict?
-                            if useAI, ambiguous {
-                                verdict = await AIClassifier.classify(candidate, pageHost: source.host)
-                            }
-                            if verdict?.isJunk == true { return (candidate, .image, verdict) }
-                            guard let kind = await self.validator.validate(candidate.url, refererURL: pageURL) else {
-                                return (candidate, .image, AIVerdict(isJunk: true, title: nil, tags: []))
-                            }
-                            return (candidate, kind, verdict)
+                            let kind = await self.validator.validate(candidate.url, refererURL: pageURL)
+                            return (candidate, kind)
                         }
                     }
-                    var out: [(Candidate, MediaKind, AIVerdict?)] = []
-                    for await res in group { out.append(res) }
+                    var out: [(Candidate, MediaKind?)] = []
+                    for await result in group { out.append(result) }
                     return out
                 }
 
-                for (candidate, kind, verdict) in validated where verdict?.isJunk != true {
+                for (candidate, kind) in validated {
+                    guard let kind else { continue }
                     let key = URLNormalizer.canonical(candidate.url)
                     var item = GifItem(urlHash: key.sha256, remoteURL: candidate.url, pageURL: node.url, kind: kind)
                     item.width = candidate.width
                     item.height = candidate.height
-                    item.title = verdict?.title ?? candidate.title
+                    item.title = candidate.title
                     item.category = candidate.category
-                    item.tags = verdict.map { $0.tags + candidate.tags } ?? candidate.tags
+                    item.tags = candidate.tags
                     item.sourceID = source.id
                     item.sourceHost = source.host
                     items[key] = item
@@ -153,11 +143,9 @@ actor CrawlEngine {
             }
         }
 
-        for (key, item) in items {
-            if (pageCount[key] ?? 0) <= 3 { results.append(item) }
-        }
+        results = Array(items.values)
         await onProgress(CrawlProgress(
-            status: "\(results.count) kept · \(items.count - results.count) chrome dropped",
+            status: "\(results.count) media found",
             pagesVisited: pages,
             itemsFound: results.count
         ))

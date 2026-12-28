@@ -8,16 +8,16 @@ struct MediaValidator {
     }
 
     static let rules: [String: Rule] = [
-        "image/gif": Rule(kind: .gif, minBytes: 8_000, maxBytes: 45_000_000),
-        "image/apng": Rule(kind: .gif, minBytes: 8_000, maxBytes: 45_000_000),
-        "image/webp": Rule(kind: .image, minBytes: 10_000, maxBytes: 35_000_000),
-        "image/png": Rule(kind: .image, minBytes: 10_000, maxBytes: 35_000_000),
-        "image/jpeg": Rule(kind: .image, minBytes: 12_000, maxBytes: 35_000_000),
-        "image/avif": Rule(kind: .image, minBytes: 10_000, maxBytes: 35_000_000),
-        "image/heic": Rule(kind: .image, minBytes: 12_000, maxBytes: 35_000_000),
-        "video/mp4": Rule(kind: .video, minBytes: 35_000, maxBytes: 160_000_000),
-        "video/quicktime": Rule(kind: .video, minBytes: 35_000, maxBytes: 160_000_000),
-        "video/x-m4v": Rule(kind: .video, minBytes: 35_000, maxBytes: 160_000_000)
+        "image/gif": Rule(kind: .gif, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/apng": Rule(kind: .gif, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/webp": Rule(kind: .image, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/png": Rule(kind: .image, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/jpeg": Rule(kind: .image, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/avif": Rule(kind: .image, minBytes: 1, maxBytes: 1_500_000_000),
+        "image/heic": Rule(kind: .image, minBytes: 1, maxBytes: 1_500_000_000),
+        "video/mp4": Rule(kind: .video, minBytes: 1, maxBytes: 1_500_000_000),
+        "video/quicktime": Rule(kind: .video, minBytes: 1, maxBytes: 1_500_000_000),
+        "video/x-m4v": Rule(kind: .video, minBytes: 1, maxBytes: 1_500_000_000)
     ]
 
     func validate(_ url: URL, refererURL: URL? = nil) async -> MediaKind? {

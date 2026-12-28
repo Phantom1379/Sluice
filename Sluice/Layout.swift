@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum DeviceBand: Equatable {
-    case outer           // iPhone Duo folded (466 x 678 pt) & standard compact phones
-    case splitCompact    // iPhone Duo Split View narrow pane
-    case innerPortrait   // iPhone Duo unfolded portrait (~626 pt)
-    case innerLandscape  // iPhone Duo unfolded landscape (~890 pt)
-    case wide            // iPad / wide desktop windows
+    case outer           // Folded / compact viewport
+    case splitCompact    // Narrow split window
+    case innerPortrait   // Unfolded portrait viewport
+    case innerLandscape  // Unfolded wide viewport
+    case wide            // Large iPad / wide window
 
     static func band(for width: CGFloat, height: CGFloat) -> DeviceBand {
         if width >= 1024 { return .wide }
@@ -32,25 +32,30 @@ struct LayoutMetrics: Equatable {
         isShortViewport = height < 700
         switch band {
         case .outer:
-            columns = 2; gutter = 4; showsSidebar = false
-            detailIsPanel = false; contentInset = 6
+            // Folded screen: keep the feed simple, thumb-friendly and uncluttered.
+            columns = 2; gutter = 7; showsSidebar = false
+            detailIsPanel = false; contentInset = 10
             sidebarWidth = 0; detailWidth = 0
         case .splitCompact:
-            columns = 2; gutter = 5; showsSidebar = false
-            detailIsPanel = false; contentInset = 6
+            columns = 2; gutter = 7; showsSidebar = false
+            detailIsPanel = false; contentInset = 10
             sidebarWidth = 0; detailWidth = 0
         case .innerPortrait:
-            columns = 3; gutter = 6; showsSidebar = true
-            detailIsPanel = false; contentInset = 8
-            sidebarWidth = 185; detailWidth = 0
+            // Use the full inner display in portrait; a sidebar would waste
+            // nearly a third of the available width on a foldable phone.
+            columns = width >= 640 ? 4 : 3
+            gutter = 9; showsSidebar = false
+            detailIsPanel = false; contentInset = 14
+            sidebarWidth = 0; detailWidth = 0
         case .innerLandscape:
-            columns = 3; gutter = 6; showsSidebar = true
-            detailIsPanel = true; contentInset = 8
-            sidebarWidth = 205; detailWidth = 315
+            // Reserve a useful content column when the optional detail inspector is open.
+            columns = 4; gutter = 10; showsSidebar = true
+            detailIsPanel = true; contentInset = 14
+            sidebarWidth = 180; detailWidth = 285
         case .wide:
-            columns = 4; gutter = 8; showsSidebar = true
-            detailIsPanel = true; contentInset = 10
-            sidebarWidth = 230; detailWidth = 345
+            columns = 4; gutter = 12; showsSidebar = true
+            detailIsPanel = true; contentInset = 18
+            sidebarWidth = 210; detailWidth = 320
         }
     }
 }

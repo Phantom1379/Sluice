@@ -10,6 +10,7 @@ struct DetailPanel: View {
     @State private var busy = false
     @State private var exporting = false
     @State private var saved = false
+    @State private var downloaded = false
     @State private var copied = false
     @State private var shareURL: URL?
     @State private var muted = true
@@ -61,6 +62,7 @@ struct DetailPanel: View {
             .onChange(of: live.id) { _, _ in
                 zoomScale = 1.0
                 saved = false
+                downloaded = false
                 videoFailed = false
             }
 
@@ -134,15 +136,22 @@ struct DetailPanel: View {
 
     private var sheetHeader: some View {
         HStack(spacing: 10) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 13)).foregroundStyle(Theme.fg)
+            Button {
+                store.selected = nil
+                dismiss()
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.fg)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close media viewer")
             Spacer()
             Text(live.kind.tag).font(Theme.mono(9, .bold)).foregroundStyle(Theme.accent)
             Spacer()
             navButtons
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .frame(minHeight: 56)
     }
 
     private var metadata: some View {
@@ -167,6 +176,32 @@ struct DetailPanel: View {
                 Button {
                     Task {
                         busy = true
+                        if let localFile = await store.exportFile(live) {
+                            shareURL = localFile
+                            downloaded = true
+                            Haptics.success()
+                        } else {
+                            Haptics.failure()
+                        }
+                        busy = false
+                    }
+                } label: {
+                    Label(busy ? "Downloading…" : (downloaded ? "Downloaded" : "Download"),
+                          systemImage: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(Theme.mono(12, .semibold)).foregroundStyle(Theme.bg)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accentGlow(8)
+                }
+                .disabled(busy)
+                .accessibilityLabel("Download media and open export options")
+
+                if live.kind.isVideo {
+                    iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
+                }
+                iconButton(saved || live.isSaved ? "checkmark" : "photo") {
+                    Task {
+                        busy = true
                         if await store.download(live) != nil {
                             saved = true
                             Haptics.success()
@@ -175,28 +210,9 @@ struct DetailPanel: View {
                         }
                         busy = false
                     }
-                } label: {
-                    Text(busy ? "saving…" : (saved || live.isSaved ? "saved" : "photos"))
-                        .font(Theme.mono(11, .semibold)).foregroundStyle(Theme.bg)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        .background(Theme.accentGradient).clipShape(RoundedRectangle(cornerRadius: 6))
-                        .accentGlow(8)
                 }
                 .disabled(busy)
-
-                if live.kind.isVideo {
-                    iconButton(muted ? "speaker.slash" : "speaker.wave.2") { muted.toggle() }
-                }
-                iconButton(exporting ? "hourglass" : "square.and.arrow.up") {
-                    Task {
-                        exporting = true
-                        if let localFile = await store.exportFile(live) {
-                            shareURL = localFile
-                        }
-                        exporting = false
-                    }
-                }
-                .disabled(exporting)
+                .accessibilityLabel("Save media to Photos")
 
                 iconButton(copied ? "checkmark" : "link") {
                     UIPasteboard.general.string = live.remoteURL.absoluteString
